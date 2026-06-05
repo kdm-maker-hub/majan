@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f5132">
+<title>麻雀成績管理</title>
+
+<!-- ============================================================= -->
+<!--  クラウド共有(Firebase)の設定をここに貼り付けます。            -->
+<!--  ※詳しい手順は「セットアップ手順.md」を参照。                  -->
+<!--  未入力（{} のまま）でも、ローカル保存でそのまま使えます。      -->
+<!-- ============================================================= -->
+<script>
+  const FIREBASE_CONFIG = {
+    // apiKey: "...",
+    // authDomain: "...",
+    // projectId: "...",
+    // appId: "..."
+  };
+  const ROOM_ID = "main"; // 同じグループは同じ部屋ID。複数グループで分けたい時だけ変更
+</script>
+
+<style>
+  :root{
+    --green:#0f5132; --green2:#157347; --felt:#0b3d27;
+    --bg:#f1f4f3; --card:#ffffff; --ink:#1c2624; --muted:#6b7b76;
+    --line:#e2e8e5; --accent:#c8a24a;
+    --pos:#1d7a4d; --neg:#c0392b; --r1:#c8a24a; --r2:#5b8def; --r3:#7a8a86; --r4:#c0566b;
+    --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.05);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;padding-bottom:78px;line-height:1.5;}
+  .app{max-width:760px;margin:0 auto;}
+  header.bar{background:linear-gradient(135deg,var(--green),var(--felt));color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30;box-shadow:0 2px 10px rgba(0,0,0,.15);}
+  header.bar .ttl{font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;}
+  header.bar .ttl .pai{background:#fff;color:var(--green);border-radius:5px;padding:1px 6px;font-size:15px;font-weight:800;}
+  .sync{font-size:11px;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.16);display:flex;align-items:center;gap:5px;white-space:nowrap;}
+  .sync .dot{width:8px;height:8px;border-radius:50%;background:#9aa;display:inline-block;}
+  .sync.cloud .dot{background:#7CFC9A;box-shadow:0 0 6px #7CFC9A;}
+  .sync.local .dot{background:#ffd27a;}
+  .sync.err .dot{background:#ff7a7a;}
+  main{padding:14px;}
+  .tab{display:none;}
+  .tab.active{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:var(--shadow);}
+  .card h2{font-size:14px;margin:0 0 12px;color:var(--green);font-weight:700;display:flex;align-items:center;gap:7px;}
+  .card h2 .ico{font-size:15px;}
+  .sub{font-size:12px;color:var(--muted);}
+  label.fld{display:block;font-size:12px;color:var(--muted);margin:0 0 4px;font-weight:600;}
+  input,select,button,textarea{font-family:inherit;font-size:15px;}
+  input[type=number],input[type=text],input[type=date],select,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fbfdfc;color:var(--ink);}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--green2);background:#fff;}
+  .row{display:flex;gap:10px;}
+  .row>*{flex:1;}
+
+  .seg{display:flex;background:#e8edeb;border-radius:10px;padding:3px;margin-bottom:14px;}
+  .seg button{flex:1;border:none;background:transparent;padding:9px;border-radius:8px;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer;}
+  .seg button.on{background:#fff;color:var(--green);box-shadow:var(--shadow);}
+
+  .heads{display:grid;grid-template-columns:34px 1fr 86px 46px;gap:7px;margin-bottom:3px;padding:0 2px;}
+  .heads span{font-size:10px;color:var(--muted);font-weight:600;}
+  .heads span:nth-child(3){text-align:right;}
+  .heads span:nth-child(4){text-align:center;}
+  .seat-grid{display:flex;flex-direction:column;gap:9px;}
+  .seat{display:grid;grid-template-columns:34px 1fr 86px 46px;gap:7px;align-items:center;}
+  .seat .wind{width:34px;height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:16px;}
+  .w-e{background:#c0392b;}.w-s{background:#1d7a4d;}.w-w{background:#2c6fb5;}.w-n{background:#3a3f44;}
+  .seat select{padding:9px 6px;}
+  .seat input.score{padding:9px 6px;text-align:right;}
+  .seat input.score.derived{background:#e9f5ee;color:var(--green);font-weight:800;border-color:#bfe3cd;}
+  .seat input.score{cursor:pointer;}
+  .seat input.score.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,162,74,.4);background:#fffdf5;}
+  .keypad{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1e2b27;border-radius:16px 16px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.3);transform:translateY(115%);transition:transform .22s ease;max-width:760px;margin:0 auto;}
+  .keypad.show{transform:none;}
+  .kp-head{display:flex;align-items:center;gap:10px;padding:2px 4px 10px;}
+  .kp-head .pd{flex:1;display:flex;align-items:center;justify-content:space-between;background:#0f1a16;border-radius:10px;padding:8px 12px;color:#fff;min-height:42px;}
+  .pd .pd-seat{font-size:12.5px;color:#9fc6b3;font-weight:700;display:flex;align-items:center;gap:6px;}
+  .pd .pd-seat .pd-w{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;}
+  .pd .pd-val{font-size:23px;font-weight:800;letter-spacing:.02em;}
+  .kp-x{background:var(--green2);color:#fff;border:none;border-radius:9px;padding:10px 16px;font-weight:700;font-size:14px;cursor:pointer;}
+  .kp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .kp-grid button{padding:16px 0;font-size:21px;font-weight:700;border:none;border-radius:11px;background:#33433d;color:#fff;cursor:pointer;}
+  .kp-grid button:active{background:#46594f;}
+  .kp-grid button.kp-fn{background:#2a3a34;color:#bfe3cd;font-size:18px;}
+  .kp-foot{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px;margin-top:8px;}
+  .kp-foot button{padding:14px 0;font-size:16px;font-weight:700;border:none;border-radius:11px;cursor:pointer;}
+  .kp-clear{background:#5a2b2b;color:#ffd9d9;}
+  .kp-back{background:#33433d;color:#fff;}
+  .kp-next{background:var(--accent);color:#3a2c00;}
+  .yk{display:flex;align-items:center;justify-content:center;}
+  .yk input{width:22px;height:22px;accent-color:var(--accent);}
+
+  .tobi-box{margin-top:12px;}
+  .tobi-row{display:flex;align-items:center;gap:8px;background:#fff3f3;border:1px solid #f3c9c9;border-radius:10px;padding:8px 10px;margin-top:7px;font-size:13px;}
+  .tobi-row b{color:var(--neg);}
+  .tobi-row select{flex:0 0 130px;padding:7px;}
+  .rate-row{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .yaku-row{margin-top:12px;}
+  .yaku-item{display:grid;grid-template-columns:1fr 1fr 36px;gap:6px;margin-top:6px;}
+  .yaku-item select{padding:8px;}
+  .award{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;font-size:13px;}
+  .award .ic{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;}
+  .chip-badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eef2f0;color:var(--green);margin:2px;}
+  .rivalry-tbl{width:100%;border-collapse:collapse;font-size:12px;}
+  .rivalry-tbl th,.rivalry-tbl td{border:1px solid var(--line);padding:5px 6px;text-align:center;}
+  .rivalry-tbl th{background:#f6f9f8;color:var(--muted);font-weight:600;font-size:11px;}
+  .me-row{background:#fff7e6 !important;}
+
+  .calc{margin-top:6px;}
+  table.res{width:100%;border-collapse:collapse;font-size:12.5px;}
+  table.res th,table.res td{padding:7px 5px;text-align:right;border-bottom:1px solid var(--line);}
+  table.res th{font-size:10px;color:var(--muted);font-weight:600;}
+  table.res td.name,table.res th.name{text-align:left;}
+  .rk{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;color:#fff;font-weight:800;font-size:11px;}
+  .rk1{background:var(--r1);}.rk2{background:var(--r2);}.rk3{background:var(--r3);}.rk4{background:var(--r4);}
+  .pos{color:var(--pos);font-weight:700;}.neg{color:var(--neg);font-weight:700;}
+  .mk{font-size:10px;padding:1px 5px;border-radius:5px;font-weight:700;margin-left:3px;}
+  .mk.t{background:#fde2e2;color:#c0392b;}
+  .mk.y{background:#fbeccb;color:#9a6a00;}
+  .chk{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .badge{font-size:11px;padding:4px 9px;border-radius:999px;font-weight:600;}
+  .badge.ok{background:#e6f5ec;color:#1d7a4d;}
+  .badge.ng{background:#fdeaea;color:#c0392b;}
+
+  button.btn{cursor:pointer;border:none;border-radius:11px;padding:13px 16px;font-weight:700;font-size:15px;transition:.15s;}
+  button.primary{background:var(--green);color:#fff;width:100%;box-shadow:0 3px 10px rgba(15,81,50,.25);}
+  button.primary:active{transform:translateY(1px);}
+  button.primary:disabled{background:#b9c5c0;box-shadow:none;cursor:not-allowed;}
+  button.ghost{background:#eef2f0;color:var(--ink);}
+  button.mini{padding:7px 12px;font-size:13px;border-radius:9px;}
+  button.danger{background:#fdeaea;color:#c0392b;}
+  .btnrow{display:flex;gap:8px;}
+
+  /* chip form */
+  .chip-grid{display:flex;flex-direction:column;gap:8px;}
+  .chip-item{display:grid;grid-template-columns:1fr 76px 36px 72px;gap:8px;align-items:center;}
+  .chip-bal{padding:8px 0!important;font-size:14px;line-height:1;}
+  .chip-bal.on{background:var(--accent);color:#3a2c00;border-color:var(--accent);}
+  .chip-item .nm{display:flex;align-items:center;gap:5px;}
+  .chip-x{background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;padding:0 2px;line-height:1;}
+  #chipAdd{width:100%;}
+  .seat input.score.derived,.chip-item input.derived{background:#e9f5ee;color:var(--green);font-weight:800;border-color:#bfe3cd;}
+  .chip-item .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .chip-item input{text-align:right;padding:9px 8px;}
+  .chip-item .yen{font-size:12.5px;text-align:right;color:var(--muted);}
+
+  table.board{width:100%;border-collapse:collapse;font-size:12.5px;}
+  table.board th,table.board td{padding:8px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;}
+  table.board th{font-size:10.5px;color:var(--muted);font-weight:600;cursor:pointer;}
+  table.board td.name,table.board th.name{text-align:left;position:sticky;left:0;background:var(--card);}
+  table.board tr.clickable{cursor:pointer;}
+  table.board tr.clickable:active{background:#f6f9f8;}
+  .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .medal{font-size:13px;}
+  .chartwrap{position:relative;height:230px;margin-top:6px;}
+  .empty{text-align:center;color:var(--muted);padding:30px 14px;font-size:13.5px;}
+  .empty .big{font-size:34px;margin-bottom:8px;}
+
+  .game{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:10px;background:var(--card);}
+  .daycard{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px;background:var(--card);box-shadow:var(--shadow);}
+  .dayhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .dayhead .date{font-size:15px;font-weight:700;color:var(--green);}
+  .daygrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin-bottom:10px;}
+  .dt{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--line);}
+  .dt .dtn{font-weight:600;}
+  .settle{background:#f1f7f4;border:1px solid #d9ebe1;border-radius:10px;padding:10px 12px;}
+  .settle .sttl{font-size:12px;color:var(--green2);font-weight:700;margin-bottom:7px;}
+  .pay{font-size:14px;padding:4px 0;display:flex;align-items:center;gap:6px;}
+  .pay .ar{color:var(--neg);font-weight:800;}
+  .pay b{color:var(--green);margin-left:auto;}
+  .dayd{margin-top:10px;}
+  .dayd summary{font-size:12.5px;color:var(--green2);cursor:pointer;font-weight:600;padding:4px 0;}
+  .game.chip{background:#fffdf6;border-color:#efe4c2;}
+  .game .gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .game .date{font-size:12px;color:var(--muted);font-weight:600;}
+  .game .pill{font-size:10px;background:#eef2f0;color:var(--green);padding:2px 7px;border-radius:999px;font-weight:700;}
+  .game .pill.c{background:#f6ecc8;color:#8a6d1a;}
+  .glist{display:flex;flex-direction:column;gap:4px;}
+  .gp{display:grid;grid-template-columns:22px 1fr 60px 48px 70px;gap:6px;align-items:center;font-size:12.5px;}
+  .gp.c{grid-template-columns:1fr 70px 80px;}
+  .gp .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  .mlist{display:flex;flex-direction:column;gap:8px;}
+  .mitem{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);}
+  .mitem .mn{flex:1;font-weight:600;}
+  .mitem.off{opacity:.5;}
+  .avatar{width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}
+  .tag{font-size:10px;padding:2px 7px;border-radius:999px;background:#eef2f0;color:var(--muted);font-weight:600;}
+
+  .set-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);}
+  .set-row:last-child{border-bottom:none;}
+  .set-row .k{font-size:13px;font-weight:600;}
+  .set-row .k small{display:block;color:var(--muted);font-weight:400;font-size:11px;}
+  .set-row .v{flex:0 0 130px;}
+  .uma4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+  .uma4 input{text-align:center;padding:8px 4px;}
+  details.help{margin-top:8px;}
+  details.help summary{font-size:12px;color:var(--green2);cursor:pointer;font-weight:600;}
+  details.help div{font-size:12px;color:var(--muted);padding:8px 0;}
+  textarea{min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;}
+
+  nav.tabbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:40;box-shadow:0 -2px 12px rgba(0,0,0,.06);padding-bottom:env(safe-area-inset-bottom);}
+  nav.tabbar button{flex:1;border:none;background:none;padding:9px 0 7px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);cursor:pointer;font-size:10px;font-weight:600;}
+  nav.tabbar button .ti{font-size:20px;line-height:1;}
+  nav.tabbar button.on{color:var(--green);}
+
+  .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);background:#1c2624;color:#fff;padding:11px 18px;border-radius:999px;font-size:13.5px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.25);}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .modal{position:fixed;inset:0;background:rgba(10,20,16,.5);display:none;align-items:flex-end;justify-content:center;z-index:55;}
+  .modal.show{display:flex;}
+  .sheet{background:#fff;width:100%;max-width:760px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:86vh;overflow-y:auto;animation:up .25s ease;}
+  @keyframes up{from{transform:translateY(40px);}to{transform:none;}}
+  .sheet .sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .sheet .sh h3{margin:0;font-size:17px;color:var(--green);}
+  .sheet .x{font-size:22px;color:var(--muted);background:none;border:none;cursor:pointer;line-height:1;}
+  .distbar{display:flex;height:26px;border-radius:7px;overflow:hidden;margin:8px 0;}
+  .distbar span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:10.5px;font-weight:700;min-width:0;}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px;}
+  .kv .box{background:#f6f9f8;border-radius:10px;padding:10px 12px;}
+  .kv .box .lab{font-size:10.5px;color:var(--muted);font-weight:600;}
+  .kv .box .val{font-size:19px;font-weight:800;margin-top:2px;}
+  .note{background:#fff7e6;border:1px solid #f0dca8;border-radius:10px;padding:10px 12px;font-size:12px;color:#8a6d1a;margin-bottom:12px;}
+  .editing{background:#fff7e6;border:1px solid #f0dca8;color:#8a6d1a;font-size:12px;padding:7px 11px;border-radius:9px;margin-bottom:10px;display:none;align-items:center;justify-content:space-between;}
+  .editing.show{display:flex;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="ttl"><span class="pai">🀄</span> 麻雀成績管理</div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span id="meBadge" class="sync" style="background:rgba(255,255,255,.16);display:none;"></span>
+      <div id="syncBadge" class="sync local"><span class="dot"></span><span id="syncTxt">ローカル</span></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ 入力（対局 / チップ） ============ -->
+    <section id="tab-input" class="tab active">
+      <div class="seg">
+        <button id="seg-game" class="on" onclick="setInputMode('game')">🀙 対局入力</button>
+        <button id="seg-chip" onclick="setInputMode('chip')">🅒 チップ集計</button>
+      </div>
+
+      <div id="editingBar" class="editing">
+        <span>✏️ 編集中</span>
+        <button class="btn mini ghost" onclick="cancelEdit()">編集をやめる</button>
+      </div>
+
+      <!-- 対局入力 -->
+      <div id="mode-game">
+        <div class="card">
+          <h2><span class="ico">🀙</span>対局を入力（半荘）</h2>
+          <div class="row" style="margin-bottom:12px;">
+            <div>
+              <label class="fld">日付</label>
+              <input type="date" id="gameDate">
+            </div>
+            <div style="flex:0 0 120px;">
+              <label class="fld">人数</label>
+              <select id="playerCount" onchange="rebuildSeats()">
+                <option value="4">4人麻雀</option>
+                <option value="3">3人麻雀</option>
+              </select>
+            </div>
+          </div>
+          <div class="heads"><span></span><span>メンバー</span><span>最終持ち点</span><span>焼鳥</span></div>
+          <div class="seat-grid" id="seatGrid"></div>
+          <div class="sub" style="margin-top:8px;">※飛んだ人はマイナスのまま入力。「焼鳥」は和了が一度も無かった人にチェック。</div>
+          <div class="tobi-box" id="tobiBox"></div>
+
+          <div class="rate-row">
+            <label class="fld" style="margin:0;flex:0 0 auto;">レート</label>
+            <input type="number" id="gameRate" step="10" oninput="recalc()" style="flex:0 0 90px;text-align:right;">
+            <span class="sub" style="flex:0 0 auto;">円/1000点</span>
+            <button class="btn ghost mini" onclick="setRate(50)">テンゴ</button>
+            <button class="btn ghost mini" onclick="setRate(100)">テンピン</button>
+          </div>
+          <div class="yaku-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label class="fld" style="margin:0;">役満・跳満以上（任意）</label>
+              <button class="btn ghost mini" onclick="addYaku()">＋大物手</button>
+            </div>
+            <div id="yakuList"></div>
+          </div>
+
+          <div class="calc card" style="margin:14px 0 0;background:#fafcfb;">
+            <h2 style="margin-bottom:8px;"><span class="ico">🧮</span>自動計算</h2>
+            <div class="scroll-x"><table class="res" id="calcTable"><tbody></tbody></table></div>
+            <div class="chk" id="calcChecks"></div>
+          </div>
+        </div>
+        <button class="btn primary" id="saveBtn" onclick="saveGame()">成績データに保存</button>
+      </div>
+
+      <!-- チップ集計 -->
+      <div id="mode-chip" style="display:none;">
+        <div class="card">
+          <h2><span class="ico">🅒</span>チップ集計（1日のまとめ）</h2>
+          <div style="margin-bottom:12px;">
+            <label class="fld">日付</label>
+            <input type="date" id="chipDate" onchange="onChipDateChange()">
+          </div>
+          <div class="heads" style="grid-template-columns:1fr 76px 36px 72px;"><span>メンバー</span><span style="text-align:right;">枚数</span><span style="text-align:center;">残</span><span style="text-align:right;">金額</span></div>
+          <div class="chip-grid" id="chipGrid"></div>
+          <div class="chk" id="chipChecks"></div>
+          <div class="sub" style="margin-top:8px;">※その日に動いたチップの増減を入力（プラス＝もらった / マイナス＝払った）。合計は0になるはず。</div>
+        </div>
+        <button class="btn primary" id="saveChipBtn" onclick="saveChips()">チップを保存</button>
+      </div>
+    </section>
+
+    <!-- ============ ダッシュボード ============ -->
+    <section id="tab-dash" class="tab">
+      <div class="seg" id="periodSeg">
+        <button data-p="all" class="on" onclick="setPeriod('all')">全期間</button>
+        <button data-p="year" onclick="setPeriod('year')">今年</button>
+        <button data-p="month" onclick="setPeriod('month')">今月</button>
+      </div>
+      <div class="card">
+        <h2><span class="ico">🏆</span>メンバー別 成績</h2>
+        <div class="scroll-x"><table class="board" id="boardTable"></table></div>
+        <div class="sub" style="margin-top:8px;">行をタップで詳細・見出しで並べ替え</div>
+      </div>
+      <div class="card" id="moneyChartCard">
+        <h2><span class="ico">💴</span>累計収支（円・ポイント＋チップ）</h2>
+        <div class="chartwrap"><canvas id="moneyChart"></canvas></div>
+      </div>
+      <div class="card" id="transChartCard">
+        <h2><span class="ico">📈</span>収支の推移（対局ごとの累積・ポイント）</h2>
+        <div class="chartwrap" style="height:260px;"><canvas id="transChart"></canvas></div>
+      </div>
+      <div class="card" id="rankChartCard">
+        <h2><span class="ico">📊</span>着順分布</h2>
+        <div class="chartwrap"><canvas id="rankChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ============ 分析 ============ -->
+    <section id="tab-analysis" class="tab">
+      <div class="seg" id="aPeriodSeg">
+        <button data-p="all" class="on" onclick="setPeriod('all')">全期間</button>
+        <button data-p="year" onclick="setPeriod('year')">今年</button>
+        <button data-p="month" onclick="setPeriod('month')">今月</button>
+      </div>
+      <div id="analysisBody"></div>
+    </section>
+
+    <!-- ============ 履歴 ============ -->
+    <section id="tab-history" class="tab">
+      <div class="card"><h2><span class="ico">📜</span>履歴</h2><div id="historyList"></div></div>
+    </section>
+
+    <!-- ============ メンバー ============ -->
+    <section id="tab-members" class="tab">
+      <div class="card">
+        <h2><span class="ico">👥</span>メンバー管理</h2>
+        <div class="row" style="margin-bottom:12px;">
+          <input type="text" id="newMemberName" placeholder="名前を入力" maxlength="12" onkeydown="if(event.key==='Enter')addMember()">
+          <button class="btn primary mini" style="flex:0 0 80px;" onclick="addMember()">追加</button>
+        </div>
+        <div class="mlist" id="memberList"></div>
+      </div>
+    </section>
+
+    <!-- ============ 設定 ============ -->
+    <section id="tab-settings" class="tab">
+      <div class="card">
+        <h2><span class="ico">⚙️</span>ルール設定</h2>
+        <div class="set-row"><div class="k">配給原点<small>各自の持ち点スタート</small></div><div class="v"><input type="number" id="set-start" step="1000"></div></div>
+        <div class="set-row"><div class="k">返し点（オカ基準）<small>1着がオカを総取り</small></div><div class="v"><input type="number" id="set-return" step="1000"></div></div>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <div class="k" style="margin-bottom:8px;">ウマ（4人）<small>1着 / 2着 / 3着 / 4着</small></div>
+          <div style="margin-bottom:8px;">
+            <select id="umaPreset4" onchange="applyUmaPreset(4)">
+              <option value="">プリセット…</option>
+              <option value="10,5,-5,-10">ゴットー（5-10）</option>
+              <option value="20,10,-10,-20">ウマ 10-20</option>
+              <option value="30,10,-10,-30">ワンスリー（10-30）</option>
+              <option value="30,20,-20,-30">ウマ 20-30</option>
+            </select>
+          </div>
+          <div class="uma4">
+            <input type="number" id="uma4-0" placeholder="1着"><input type="number" id="uma4-1" placeholder="2着">
+            <input type="number" id="uma4-2" placeholder="3着"><input type="number" id="uma4-3" placeholder="4着">
+          </div>
+        </div>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <div class="k" style="margin-bottom:8px;">ウマ（3人）<small>1着 / 2着 / 3着</small></div>
+          <div class="uma4" style="grid-template-columns:repeat(3,1fr);">
+            <input type="number" id="uma3-0" placeholder="1着"><input type="number" id="uma3-1" placeholder="2着"><input type="number" id="uma3-2" placeholder="3着">
+          </div>
+        </div>
+        <div class="set-row"><div class="k">飛び賞<small>飛んだ人→飛ばした人（ポイント）</small></div><div class="v"><input type="number" id="set-tobi" step="1"></div></div>
+        <div class="set-row"><div class="k">焼き鳥<small>該当者が支払い、他で山分け（ポイント）</small></div><div class="v"><input type="number" id="set-yaki" step="1"></div></div>
+        <div class="set-row"><div class="k">レート<small>1,000点＝何円</small></div><div class="v"><input type="number" id="set-yenpt" step="10"></div></div>
+        <div class="set-row"><div class="k">チップ単価<small>チップ1枚＝何円</small></div><div class="v"><input type="number" id="set-yenchip" step="50"></div></div>
+        <button class="btn primary" style="margin-top:14px;" onclick="saveSettingsFromForm()">設定を保存</button>
+        <details class="help"><summary>計算方法について</summary><div>
+          （最終持ち点−返し点）÷1000＝素点。素点＋着順ウマ＋（1着のみオカ）＋飛び賞＋焼き鳥＝最終ポイント（合計±0）。<br>
+          飛び：飛んだ人が飛ばした人へ「飛び賞」を渡す。飛んだら終了、点数はマイナスのまま計算。<br>
+          焼き鳥：和了が無かった人が「焼き鳥」点を支払い、焼き鳥でない人で山分け。<br>
+          金額＝ポイント×レート。チップは別途「チップ集計」で1日分をまとめて精算（枚数×チップ単価）。<br>
+          同点は席順（東→南→西→北）が上を上位とします。
+        </div></details>
+      </div>
+
+      <div class="card">
+        <h2><span class="ico">🙋</span>本人識別（この端末）</h2>
+        <p class="sub" style="margin-top:0;">「自分は誰か」を選ぶと、記録者の表示や成績の「自分」ハイライトに使われます（この端末だけに保存）。</p>
+        <label class="fld">自分は…</label>
+        <select id="profMember"></select>
+        <label class="fld" style="margin-top:10px;">PIN（任意・削除/編集の保護）</label>
+        <input type="text" id="profPin" inputmode="numeric" placeholder="未設定">
+        <button class="btn primary" style="margin-top:12px;" onclick="saveProfileFromForm()">プロフィールを保存</button>
+      </div>
+
+      <div class="card">
+        <h2><span class="ico">☁️</span>クラウド共有</h2>
+        <div id="cloudStatus" class="note" style="display:none;"></div>
+        <p class="sub" style="margin-top:0;">全員で共有するにはFirebase設定が必要です（手順は「セットアップ手順.md」）。</p>
+        <label class="fld">Firebase設定（JSON）</label>
+        <textarea id="fbConfigInput" placeholder='{ "apiKey":"...", "projectId":"...", "appId":"..." }'></textarea>
+        <div class="row" style="margin-top:8px;"><div><label class="fld">部屋ID（合言葉）</label><input type="text" id="roomInput" placeholder="main"></div></div>
+        <div class="btnrow" style="margin-top:10px;">
+          <button class="btn primary mini" onclick="connectCloudFromForm()">接続して同期</button>
+          <button class="btn ghost mini" onclick="disconnectCloud()">ローカルに戻す</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="ico">💾</span>データ管理</h2>
+        <div class="btnrow">
+          <button class="btn ghost mini" onclick="exportJSON()">バックアップ書き出し</button>
+          <button class="btn ghost mini" onclick="document.getElementById('importFile').click()">読み込み</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importJSON(event)">
+        <button class="btn ghost mini" style="margin-top:10px;width:100%;" onclick="generateSampleData()">🧪 サンプル投入（動作確認用・約20日/100半荘）</button>
+        <button class="btn danger mini" style="margin-top:10px;width:100%;" onclick="clearAll()">全データを消去</button>
+      </div>
+      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.0</div>
+    </section>
+  </main>
+</div>
+
+<div class="keypad" id="keypad">
+  <div class="kp-head"><div class="pd" id="padDisplay"></div><button class="kp-x" onclick="closePad()">完了</button></div>
+  <div class="kp-grid">
+    <button onclick="padKey('7')">7</button><button onclick="padKey('8')">8</button><button onclick="padKey('9')">9</button>
+    <button onclick="padKey('4')">4</button><button onclick="padKey('5')">5</button><button onclick="padKey('6')">6</button>
+    <button onclick="padKey('1')">1</button><button onclick="padKey('2')">2</button><button onclick="padKey('3')">3</button>
+    <button class="kp-fn" onclick="padSign()">±</button><button onclick="padKey('0')">0</button><button class="kp-fn" onclick="padKey('00')">00</button>
+  </div>
+  <div class="kp-foot">
+    <button class="kp-clear" onclick="padClear()">C</button>
+    <button class="kp-back" onclick="padBack()">⌫</button>
+    <button class="kp-next" onclick="padNext()">次の席 ▶</button>
+  </div>
+</div>
+
+<nav class="tabbar">
+  <button data-tab="input" class="on" onclick="showTab('input')"><span class="ti">🀙</span>入力</button>
+  <button data-tab="dash" onclick="showTab('dash')"><span class="ti">🏆</span>成績</button>
+  <button data-tab="analysis" onclick="showTab('analysis')"><span class="ti">🔎</span>分析</button>
+  <button data-tab="history" onclick="showTab('history')"><span class="ti">📜</span>履歴</button>
+  <button data-tab="members" onclick="showTab('members')"><span class="ti">👥</span>メンバー</button>
+  <button data-tab="settings" onclick="showTab('settings')"><span class="ti">⚙️</span>設定</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+<script>
+/* ===== 既定設定 ===== */
+const DEFAULT_SETTINGS = {
+  defaultPlayerCount:4, startPts:25000, returnPts:30000,
+  uma4:[20,10,-10,-20], uma3:[15,0,-15],
+  tobiBonus:10, yakitoriPenalty:30,
+  yenPerPoint:50, yenPerChip:100
+};
+const WINDS=['東','南','西','北'], WIND_CLASS=['w-e','w-s','w-w','w-n'];
+
+let state={members:[],games:[],chips:[],settings:{...DEFAULT_SETTINGS}};
+let mode='local', cloudErr='', period='all', editingGameId=null, editingChipId=null, inputMode='game';
+let tobiSel={}; let charts={}; let manualEntered=[]; let derivedIdx=null;
+const LS_KEY='mahjong_state_v1', LS_CLOUD='mahjong_cloud_cfg';
+
+/* ===== 計算エンジン（scoring.js v2 と同一・Nodeで検証済み） ===== */
+function round1(x){ return Math.round(x*10)/10; }
+function engineSettings(n,tobi,rate){ return {startPts:state.settings.startPts,returnPts:state.settings.returnPts,uma:(n===3?state.settings.uma3:state.settings.uma4),yenPerPoint:(rate!=null?rate:state.settings.yenPerPoint),tobiBonus:state.settings.tobiBonus,yakitoriPenalty:state.settings.yakitoriPenalty,tobi:tobi||[]}; }
+function currentRate(){ const el=$('gameRate'); const v=el?parseFloat(el.value):NaN; return isNaN(v)?state.settings.yenPerPoint:v; }
+let yakuList=[]; let chipForce=null, chipDerived=null, chipParticipants=[];
+function computeSettlement(players, s){
+  const n=players.length;
+  const order=players.map((_,i)=>i).sort((a,b)=>{ if(players[b].finalScore!==players[a].finalScore)return players[b].finalScore-players[a].finalScore; return a-b; });
+  const rankOf=new Array(n); order.forEach((pi,idx)=>{rankOf[pi]=idx+1;});
+  const topIdx=order[0];
+  const oka=(s.returnPts-s.startPts)*n/1000;
+  const base=players.map(p=>(p.finalScore-s.returnPts)/1000);
+  const umaA=players.map((_,i)=>s.uma[rankOf[i]-1]);
+  const okaA=players.map((_,i)=>i===topIdx?oka:0);
+  const tobiA=new Array(n).fill(0);
+  (s.tobi||[]).forEach(t=>{ if(t&&t.busted!=null&&t.buster!=null&&t.busted!==t.buster){ tobiA[t.busted]-=s.tobiBonus; tobiA[t.buster]+=s.tobiBonus; } });
+  const yakiA=new Array(n).fill(0);
+  const yIdx=players.map((p,i)=>p.yakitori?i:-1).filter(i=>i>=0);
+  const nIdx=players.map((p,i)=>p.yakitori?-1:i).filter(i=>i>=0);
+  if(yIdx.length>0&&nIdx.length>0){
+    const total=s.yakitoriPenalty*yIdx.length;
+    yIdx.forEach(i=>{ yakiA[i]=-s.yakitoriPenalty; });
+    const recv=[...nIdx].sort((a,b)=>rankOf[a]-rankOf[b]);
+    const each=round1(total/recv.length); let dist=0;
+    for(let k=1;k<recv.length;k++){ yakiA[recv[k]]=each; dist+=each; }
+    yakiA[recv[0]]=round1(total-dist);
+  }
+  const finalPts=players.map((_,i)=>round1(base[i]+umaA[i]+okaA[i]+tobiA[i]+yakiA[i]));
+  let money=finalPts.map(v=>Math.round(v*s.yenPerPoint));
+  money[topIdx]+=(0-money.reduce((a,b)=>a+b,0));
+  return players.map((p,i)=>({rank:rankOf[i],base:round1(base[i]),uma:umaA[i],oka:okaA[i],tobi:round1(tobiA[i]),yaki:round1(yakiA[i]),finalPts:finalPts[i],money:money[i]}));
+}
+function validateScoreSum(players){ const sum=players.reduce((a,p)=>a+(Number(p.finalScore)||0),0); const expected=state.settings.startPts*players.length; return {ok:sum===expected,sum,expected,diff:sum-expected}; }
+
+/* ===== ヘルパ ===== */
+const $=id=>document.getElementById(id);
+function uid(){ return crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(16).slice(2); }
+function fmtPts(x){ const v=round1(x); const a=Math.abs(v); const s=Number.isInteger(a)?String(a):a.toFixed(1); return (v>0?'+':v<0?'-':'')+s; }
+function fmtSignYen(x){ const v=Math.round(x); return (v>0?'+':v<0?'−':'')+'¥'+Math.abs(v).toLocaleString('ja-JP'); }
+function pct(x){ return (x*100).toFixed(1)+'%'; }
+function clsPN(x){ return x>0?'pos':x<0?'neg':''; }
+function memberName(id){ const m=state.members.find(m=>m.id===id); return m?m.name:'(削除)'; }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1900); }
+
+/* ===== タブ / 入力モード ===== */
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(s=>s.classList.remove('active'));
+  $('tab-'+name).classList.add('active');
+  document.querySelectorAll('nav.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  if(name==='dash')renderDashboard();
+  if(name==='analysis')renderAnalysis();
+  if(name==='history')renderHistory();
+  if(name==='members')renderMembers();
+  if(name==='settings')fillSettingsForm();
+  window.scrollTo(0,0);
+}
+function setInputMode(m){
+  inputMode=m;
+  $('seg-game').classList.toggle('on',m==='game');
+  $('seg-chip').classList.toggle('on',m==='chip');
+  $('mode-game').style.display=m==='game'?'':'none';
+  $('mode-chip').style.display=m==='chip'?'':'none';
+  if(m==='chip'){ if(!$('chipDate').value)$('chipDate').value=new Date().toISOString().slice(0,10); if(!editingChipId)chipParticipants=defaultChipParticipants($('chipDate').value); renderChipForm(); }
+}
+
+/* ===== 対局入力 ===== */
+function rebuildSeats(){
+  const n=parseInt($('playerCount').value,10);
+  const grid=$('seatGrid'); grid.innerHTML=''; tobiSel={}; manualEntered=new Array(n).fill(false); derivedIdx=null;
+  for(let i=0;i<n;i++){
+    const div=document.createElement('div'); div.className='seat';
+    div.innerHTML=`<div class="wind ${WIND_CLASS[i]}">${WINDS[i]}</div>`+
+      `<select id="seat-m-${i}" onchange="onSeatMemberChange()">${memberOptions()}</select>`+
+      `<input id="seat-s-${i}" class="score" type="text" inputmode="none" readonly placeholder="ー" onclick="openPad(${i})">`+
+      `<div class="yk"><input id="seat-y-${i}" type="checkbox" onchange="recalc()" title="焼き鳥"></div>`;
+    grid.appendChild(div);
+  }
+  recalc();
+}
+function lastPlayedMap(){ const mp={}; state.games.forEach(g=>{ g.results.forEach(r=>{ if(!mp[r.memberId]||g.createdAt>mp[r.memberId]) mp[r.memberId]=g.createdAt; }); }); return mp; }
+function sortedActiveMembers(){ const mp=lastPlayedMap(); return state.members.filter(m=>m.active!==false).slice().sort((a,b)=>((mp[b.id]||0)-(mp[a.id]||0))); }
+function memberOptions(sel,excl){
+  const act=sortedActiveMembers();
+  let html='<option value="">選択…</option>';
+  act.forEach(m=>{ if(excl&&excl.has(m.id)&&m.id!==sel)return; html+=`<option value="${m.id}" ${m.id===sel?'selected':''}>${escapeHtml(m.name)}</option>`; });
+  return html;
+}
+function refreshSeatMembers(){
+  const n=parseInt($('playerCount').value,10); const chosen=new Set();
+  for(let i=0;i<n;i++){ const el=$('seat-m-'+i); if(el&&el.value)chosen.add(el.value); }
+  for(let i=0;i<n;i++){ const sel=$('seat-m-'+i); if(!sel)continue; const cur=sel.value; const ex=new Set([...chosen]); ex.delete(cur); sel.innerHTML=memberOptions(cur,ex); }
+}
+function onSeatMemberChange(){ refreshSeatMembers(); renderYaku(); recalc(); }
+function readSeats(){
+  const n=parseInt($('playerCount').value,10); const arr=[];
+  for(let i=0;i<n;i++){
+    arr.push({ memberId:$('seat-m-'+i).value,
+      finalScore:$('seat-s-'+i).value===''?null:parseInt($('seat-s-'+i).value,10),
+      yakitori:$('seat-y-'+i).checked });
+  }
+  return arr;
+}
+function setSeatScore(i,str){ const el=$('seat-s-'+i); if(!el)return; el.value=str; manualEntered[i]=(str!==''&&str!=='-'); deriveAndRecalc(); }
+/* ===== 専用テンキー ===== */
+let padIdx=null, padBuf='';
+function openPad(i){ if(i===derivedIdx){ toast('ここは自動計算の席です'); return; } padIdx=i; padBuf=($('seat-s-'+i).value||''); $('keypad').classList.add('show'); highlightSeat(); updatePadDisplay(); }
+function closePad(){ padIdx=null; $('keypad').classList.remove('show'); highlightSeat(); }
+function highlightSeat(){ const n=parseInt($('playerCount').value,10); for(let i=0;i<n;i++){ const el=$('seat-s-'+i); if(el) el.classList.toggle('active', i===padIdx); } }
+function updatePadDisplay(){ const d=$('padDisplay'); if(!d||padIdx==null)return; const me=$('seat-m-'+padIdx); const mid=me?me.value:''; const nm=mid?memberName(mid):WINDS[padIdx]+'家'; const shown=(padBuf===''||padBuf==='-')?'<span style="color:#7d9a8c">0</span>':escapeHtml(padBuf); d.innerHTML=`<span class="pd-seat"><span class="pd-w ${WIND_CLASS[padIdx]}">${WINDS[padIdx]}</span> ${escapeHtml(nm)}</span><span class="pd-val">${shown}</span>`; }
+function padKey(ch){ if(padIdx==null)return; if(ch==='00'){ if(padBuf===''||padBuf==='-'||padBuf==='0')return; padBuf+='00'; } else if(padBuf==='0'){ padBuf=ch; } else if(padBuf==='-0'){ padBuf='-'+ch; } else { padBuf+=ch; } commitPad(); }
+function padBack(){ if(padIdx==null)return; padBuf=padBuf.slice(0,-1); commitPad(); }
+function padClear(){ if(padIdx==null)return; padBuf=''; commitPad(); }
+function padSign(){ if(padIdx==null)return; padBuf=padBuf.startsWith('-')?padBuf.slice(1):('-'+padBuf); commitPad(); }
+function commitPad(){ setSeatScore(padIdx,padBuf); updatePadDisplay(); }
+function padNext(){ if(padIdx==null)return; const n=parseInt($('playerCount').value,10); for(let k=1;k<=n;k++){ const j=(padIdx+k)%n; if(j!==derivedIdx){ openPad(j); return; } } closePad(); }
+function padKeydown(e){ if(padIdx==null)return; if(e.key>='0'&&e.key<='9'){ padKey(e.key); e.preventDefault(); } else if(e.key==='Backspace'){ padBack(); e.preventDefault(); } else if(e.key==='-'){ padSign(); e.preventDefault(); } else if(e.key==='Enter'){ padNext(); e.preventDefault(); } else if(e.key==='Escape'){ closePad(); } }
+function deriveAndRecalc(){
+  const n=parseInt($('playerCount').value,10);
+  const filled=[];
+  for(let i=0;i<n;i++){ if(manualEntered[i] && $('seat-s-'+i).value!=='') filled.push(i); }
+  let nd=null;
+  if(filled.length===n-1){ for(let i=0;i<n;i++){ if(filled.indexOf(i)<0){ nd=i; break; } } }
+  if(derivedIdx!=null && derivedIdx!==nd){ const el=$('seat-s-'+derivedIdx); if(el){ el.classList.remove('derived'); el.removeAttribute('title'); if(!manualEntered[derivedIdx]) el.value=''; } }
+  derivedIdx=nd;
+  if(derivedIdx!=null){
+    const total=state.settings.startPts*n;
+    const sum=filled.reduce((a,i)=>a+(parseInt($('seat-s-'+i).value,10)||0),0);
+    const el=$('seat-s-'+derivedIdx); if(el){ el.value=String(total-sum); el.classList.add('derived'); el.title='自動計算（残り全員の合計から算出）'; manualEntered[derivedIdx]=false; }
+  }
+  recalc();
+}
+function setRate(v){ if($('gameRate')) $('gameRate').value=v; recalc(); }
+function seatedMembers(){ const n=parseInt($('playerCount').value,10); const arr=[]; for(let i=0;i<n;i++){ const el=$('seat-m-'+i); if(el&&el.value)arr.push(el.value); } return arr; }
+const YAKU_LEVELS=['跳満','倍満','三倍満','役満','数え役満','オールスター'];
+function addYaku(){ yakuList.push({memberId:(seatedMembers()[0]||''),level:'跳満'}); renderYaku(); }
+function removeYaku(i){ yakuList.splice(i,1); renderYaku(); }
+function renderYaku(){ const box=$('yakuList'); if(!box)return; const seated=seatedMembers();
+  box.innerHTML=yakuList.map((y,i)=>{
+    const mo=(seated.length?seated:[]).map(id=>`<option value="${id}" ${id===y.memberId?'selected':''}>${escapeHtml(memberName(id))}</option>`).join('')||'<option value="">先に席を選択</option>';
+    const lo=YAKU_LEVELS.map(l=>`<option ${l===y.level?'selected':''}>${l}</option>`).join('');
+    return `<div class="yaku-item"><select onchange="yakuList[${i}].memberId=this.value">${mo}</select><select onchange="yakuList[${i}].level=this.value">${lo}</select><button class="btn danger mini" onclick="removeYaku(${i})">×</button></div>`;
+  }).join('');
+}
+function renderTobiSection(seats,allScored){
+  const box=$('tobiBox');
+  if(!allScored){ box.innerHTML=''; return; }
+  const busted=seats.map((x,i)=>x.finalScore<0?i:-1).filter(i=>i>=0);
+  if(busted.length===0){ box.innerHTML=''; return; }
+  // 既定の飛ばした人＝最高得点の席
+  let topI=0; seats.forEach((x,i)=>{ if(x.finalScore>seats[topI].finalScore)topI=i; });
+  let html='<div class="sub" style="font-weight:600;color:var(--neg);">🀋 飛び（飛んだ人 → 飛ばした人へ飛び賞）</div>';
+  busted.forEach(b=>{
+    if(tobiSel[b]==null||tobiSel[b]===b) tobiSel[b]=(topI===b?busted2other(seats,b):topI);
+    let opts='';
+    seats.forEach((x,i)=>{ if(i!==b){ const nm=x.memberId?memberName(x.memberId):WINDS[i]+'家'; opts+=`<option value="${i}" ${tobiSel[b]===i?'selected':''}>${escapeHtml(nm)}</option>`; } });
+    const bn=seats[b].memberId?memberName(seats[b].memberId):WINDS[b]+'家';
+    html+=`<div class="tobi-row"><b>${escapeHtml(bn)}</b> が飛び →<select onchange="tobiSel[${b}]=parseInt(this.value,10);recalc();">${opts}</select></div>`;
+  });
+  box.innerHTML=html;
+}
+function busted2other(seats,b){ for(let i=0;i<seats.length;i++) if(i!==b) return i; return 0; }
+function currentTobi(seats){
+  return seats.map((x,i)=>x.finalScore<0?({busted:i,buster:tobiSel[i]}):null).filter(t=>t&&t.buster!=null&&t.buster!==t.busted);
+}
+function recalc(){
+  const seats=readSeats();
+  const allScored=seats.every(x=>x.finalScore!==null&&!isNaN(x.finalScore));
+  renderTobiSection(seats,allScored);
+  const body=$('calcTable').querySelector('tbody'), checks=$('calcChecks');
+  if(!allScored){ body.innerHTML='<tr><td colspan="7" style="text-align:center;color:#6b7b76;padding:14px;">持ち点を入力すると自動計算します</td></tr>'; checks.innerHTML=''; updateSaveBtn(seats,false); return; }
+  const tobi=currentTobi(seats);
+  const res=computeSettlement(seats.map(x=>({finalScore:x.finalScore,yakitori:x.yakitori})), engineSettings(seats.length,tobi,currentRate()));
+  let html='<tr><th>着</th><th class="name">名前</th><th>素点</th><th>ｳﾏｵｶ</th><th>ﾄﾋﾞ/焼</th><th>ﾎﾟｲﾝﾄ</th><th>金額</th></tr>';
+  res.forEach((r,i)=>{
+    const nm=seats[i].memberId?memberName(seats[i].memberId):WINDS[i]+'家';
+    const adj=r.uma+r.oka; const ty=r.tobi+r.yaki;
+    let mk=''; if(r.tobi!==0)mk+=`<span class="mk t">飛${r.tobi>0?'+':''}${r.tobi}</span>`; if(r.yaki!==0)mk+=`<span class="mk y">焼${r.yaki>0?'+':''}${r.yaki}</span>`;
+    html+=`<tr><td><span class="rk rk${r.rank}">${r.rank}</span></td><td class="name">${escapeHtml(nm)}${mk}</td><td>${fmtPts(r.base)}</td><td>${(adj>0?'+':'')+adj}</td><td>${ty?((ty>0?'+':'')+ty):'-'}</td><td class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</td><td class="${clsPN(r.money)}">${fmtSignYen(r.money)}</td></tr>`;
+  });
+  body.innerHTML=html;
+  const vs=validateScoreSum(seats.map(x=>({finalScore:x.finalScore})));
+  const ptsSum=res.reduce((a,r)=>a+r.finalPts,0);
+  checks.innerHTML=`<span class="badge ${vs.ok?'ok':'ng'}">持ち点合計 ${vs.sum.toLocaleString()} ${vs.ok?'✓':'(規定'+vs.expected.toLocaleString()+')'}</span>`+
+    `<span class="badge ${Math.abs(ptsSum)<0.05?'ok':'ng'}">ポイント合計 ${fmtPts(ptsSum)}</span>`;
+  updateSaveBtn(seats,true);
+}
+function updateSaveBtn(seats,scored){
+  const ids=seats.map(x=>x.memberId);
+  const okSel=ids.every(x=>x)&&new Set(ids).size===ids.length;
+  $('saveBtn').disabled=!(scored&&okSel);
+  $('saveBtn').textContent=editingGameId?'編集を保存':'成績データに保存';
+}
+async function saveGame(){
+  const seats=readSeats();
+  const ids=seats.map(x=>x.memberId);
+  if(ids.some(x=>!x)){ toast('全員のメンバーを選択してください'); return; }
+  if(new Set(ids).size!==ids.length){ toast('同じメンバーが重複しています'); return; }
+  if(seats.some(x=>x.finalScore===null||isNaN(x.finalScore))){ toast('持ち点を入力してください'); return; }
+  const vs=validateScoreSum(seats.map(x=>({finalScore:x.finalScore})));
+  if(!vs.ok && !confirm(`持ち点合計 ${vs.sum.toLocaleString()} が規定 ${vs.expected.toLocaleString()} と違います。保存しますか？`)) return;
+  const tobi=currentTobi(seats);
+  const res=computeSettlement(seats.map(x=>({finalScore:x.finalScore,yakitori:x.yakitori})), engineSettings(seats.length,tobi,currentRate()));
+  const game={ id:editingGameId||uid(), type:'game',
+    date:$('gameDate').value||new Date().toISOString().slice(0,10),
+    playerCount:seats.length,
+    createdAt:editingGameId?(state.games.find(g=>g.id===editingGameId)?.createdAt||Date.now()):Date.now(),
+    tobi:tobi, yenPerPoint:currentRate(), recordedBy:(whoAmI()||null),
+    yakuman:yakuList.filter(y=>seats.some(s=>s.memberId===y.memberId)).map(y=>({memberId:y.memberId,level:y.level})),
+    results:seats.map((x,i)=>({memberId:x.memberId,name:memberName(x.memberId),finalScore:x.finalScore,yakitori:!!x.yakitori,rank:res[i].rank,uma:res[i].uma,oka:res[i].oka,tobi:res[i].tobi,yaki:res[i].yaki,finalPts:res[i].finalPts,money:res[i].money})) };
+  await upsertGame(game);
+  const wasEdit=!!editingGameId; editingGameId=null; $('editingBar').classList.remove('show');
+  resetGameForm();
+  toast(wasEdit?'対局を更新しました':'保存しました 🀄');
+  showTab('dash');
+}
+function resetGameForm(){
+  const n=parseInt($('playerCount').value,10);
+  for(let i=0;i<n;i++){ $('seat-m-'+i).value=''; const s=$('seat-s-'+i); s.value=''; s.classList.remove('derived'); s.removeAttribute('title'); $('seat-y-'+i).checked=false; }
+  tobiSel={}; manualEntered=new Array(n).fill(false); derivedIdx=null; yakuList=[]; renderYaku(); if($('gameRate'))$('gameRate').value=state.settings.yenPerPoint; closePad(); recalc();
+}
+function loadGameToInput(id){
+  const g=state.games.find(x=>x.id===id); if(!g)return;
+  if(!requirePin())return;
+  setInputMode('game'); editingGameId=id; editingChipId=null;
+  $('gameDate').value=g.date; $('playerCount').value=g.playerCount; rebuildSeats();
+  g.results.forEach((r,i)=>{ if($('seat-m-'+i)){ $('seat-m-'+i).value=r.memberId; const s=$('seat-s-'+i); s.value=String(r.finalScore); s.classList.remove('derived'); $('seat-y-'+i).checked=!!r.yakitori; } });
+  manualEntered=g.results.map(()=>true); derivedIdx=null;
+  tobiSel={}; (g.tobi||[]).forEach(t=>{ tobiSel[t.busted]=t.buster; });
+  yakuList=(g.yakuman||[]).map(y=>({memberId:y.memberId,level:y.level})); renderYaku();
+  if($('gameRate'))$('gameRate').value=(g.yenPerPoint!=null?g.yenPerPoint:state.settings.yenPerPoint);
+  $('editingBar').classList.add('show'); recalc(); showTab('input');
+}
+function cancelEdit(){ editingGameId=null; editingChipId=null; $('editingBar').classList.remove('show'); resetGameForm(); resetChipForm(); }
+
+/* ===== チップ集計 ===== */
+function chipMembers(){ return chipParticipants.map(id=>state.members.find(m=>m.id===id)).filter(Boolean); }
+function defaultChipParticipants(date){ const s=[]; state.games.filter(g=>g.date===date).sort((a,b)=>a.createdAt-b.createdAt).forEach(g=>g.results.forEach(r=>{ if(s.indexOf(r.memberId)<0)s.push(r.memberId); })); return s; }
+function onChipDateChange(){ chipForce=null; chipParticipants=defaultChipParticipants($('chipDate').value); renderChipForm(); }
+function addChipParticipant(id){ if(id && chipParticipants.indexOf(id)<0){ chipParticipants.push(id); renderChipForm(); } }
+function removeChipParticipant(id){ chipParticipants=chipParticipants.filter(x=>x!==id); if(chipForce===id)chipForce=null; renderChipForm(); }
+function renderChipForm(){
+  const grid=$('chipGrid');
+  if(!state.members.some(m=>m.active!==false)){ grid.innerHTML='<div class="empty">先にメンバーを登録してください</div>'; $('chipChecks').innerHTML=''; $('saveChipBtn').disabled=true; return; }
+  const mem=chipMembers();
+  const others=sortedActiveMembers().filter(m=>chipParticipants.indexOf(m.id)<0);
+  const addSel=`<select id="chipAdd" onchange="addChipParticipant(this.value)" style="margin-top:10px;"><option value="">＋ 参加者を追加…</option>${others.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select>`;
+  if(mem.length===0){ grid.innerHTML=`<div class="empty" style="padding:14px 8px;">この日の参加者がいません。<br>先に対局を入力するか、下から参加者を追加してください。</div>`+addSel; $('chipChecks').innerHTML=''; $('saveChipBtn').disabled=true; return; }
+  grid.innerHTML=mem.map(m=>`<div class="chip-item"><div class="nm">${escapeHtml(m.name)} <button class="chip-x" title="参加者から外す" onclick="removeChipParticipant('${m.id}')">×</button></div><input id="chip-m-${m.id}" type="number" inputmode="numeric" placeholder="0" oninput="onChipInput('${m.id}')"><button class="btn ghost mini chip-bal" id="chip-b-${m.id}" title="この人を「残り自動」にする" onclick="toggleChipBalancer('${m.id}')">⚖</button><div class="yen" id="chip-y-${m.id}">¥0</div></div>`).join('')+addSel;
+  recalcChips();
+}
+function onChipInput(id){ if(id===chipDerived)return; recalcChips(); }
+function toggleChipBalancer(id){ chipForce=(chipForce===id?null:id); recalcChips(); }
+function recalcChips(){
+  const act=chipMembers();
+  let derived=null;
+  if(chipForce && act.some(m=>m.id===chipForce)) derived=chipForce;
+  else { const emp=act.filter(m=>{const e=$('chip-m-'+m.id);return e&&e.value==='';}); const fil=act.filter(m=>{const e=$('chip-m-'+m.id);return e&&e.value!=='';}); if(emp.length===1&&fil.length>=2)derived=emp[0].id; }
+  chipDerived=derived;
+  let sumOthers=0; act.forEach(m=>{ if(m.id===derived)return; const e=$('chip-m-'+m.id); if(!e)return; sumOthers+=(e.value===''?0:parseInt(e.value,10)||0); });
+  let sum=0,any=false;
+  act.forEach(m=>{ const e=$('chip-m-'+m.id); if(!e)return;
+    if(m.id===derived){ e.value=String(-sumOthers); e.readOnly=true; e.classList.add('derived'); }
+    else { e.readOnly=false; e.classList.remove('derived'); }
+    const b=$('chip-b-'+m.id); if(b)b.classList.toggle('on',m.id===derived);
+    const v=e.value===''?0:parseInt(e.value,10)||0; if(e.value!=='')any=true; sum+=v; $('chip-y-'+m.id).textContent=fmtSignYen(v*state.settings.yenPerChip); });
+  $('chipChecks').innerHTML=`<span class="badge ${sum===0?'ok':'ng'}">チップ合計 ${sum>0?'+':''}${sum} ${sum===0?'✓':'≠0'}</span>${derived?'<span class="sub" style="margin-left:6px;">'+escapeHtml(memberName(derived))+'を残り自動で計算中</span>':''}`;
+  $('saveChipBtn').disabled=!any;
+  $('saveChipBtn').textContent=editingChipId?'チップを更新':'チップを保存';
+}
+async function saveChips(){
+  const act=chipMembers();
+  const entries=[];
+  act.forEach(m=>{ const el=$('chip-m-'+m.id); if(el&&el.value!==''){ const c=parseInt(el.value,10)||0; entries.push({memberId:m.id,name:m.name,chips:c,money:Math.round(c*state.settings.yenPerChip)}); } });
+  if(entries.length===0){ toast('チップ枚数を入力してください'); return; }
+  const sum=entries.reduce((a,e)=>a+e.chips,0);
+  if(sum!==0 && !confirm(`チップ合計が ${sum} で0ではありません。保存しますか？`)) return;
+  const rec={ id:editingChipId||uid(), type:'chip', date:$('chipDate').value||new Date().toISOString().slice(0,10),
+    createdAt:editingChipId?(state.chips.find(c=>c.id===editingChipId)?.createdAt||Date.now()):Date.now(), entries };
+  await upsertChip(rec);
+  const wasEdit=!!editingChipId; editingChipId=null; $('editingBar').classList.remove('show');
+  resetChipForm();
+  toast(wasEdit?'チップを更新しました':'チップを保存しました 🅒');
+  showTab('dash');
+}
+function resetChipForm(){ chipForce=null; chipDerived=null; chipMembers().forEach(m=>{ const el=$('chip-m-'+m.id); if(el){el.value='';el.readOnly=false;el.classList.remove('derived');} }); recalcChips(); }
+function loadChipToInput(id){
+  const rec=state.chips.find(c=>c.id===id); if(!rec)return;
+  if(!requirePin())return;
+  setInputMode('chip'); editingChipId=id; editingGameId=null; chipForce=null;
+  $('chipDate').value=rec.date; chipParticipants=rec.entries.map(e=>e.memberId); renderChipForm();
+  rec.entries.forEach(e=>{ const el=$('chip-m-'+e.memberId); if(el)el.value=e.chips; });
+  recalcChips(); $('editingBar').classList.add('show'); showTab('input');
+}
+
+/* ===== 集計 ===== */
+function inPeriod(dateStr){ if(period==='all')return true; const now=new Date(),y=now.getFullYear(),m=now.getMonth()+1; if(period==='year')return dateStr.slice(0,4)===String(y); if(period==='month')return dateStr.slice(0,7)===`${y}-${String(m).padStart(2,'0')}`; return true; }
+function computeStats(){
+  const st={};
+  state.members.forEach(m=>{ st[m.id]={id:m.id,name:m.name,games:0,ranks:[0,0,0,0],rankSum:0,pts:0,pointMoney:0,chips:0,chipMoney:0,top:0,last:0,renta:0,tobiWin:0,tobiBust:0,yaki:0,form:[]}; });
+  state.games.filter(g=>inPeriod(g.date)).sort((a,b)=>a.createdAt-b.createdAt).forEach(g=>{
+    g.results.forEach(r=>{ const s=st[r.memberId]; if(!s)return;
+      s.games++; s.rankSum+=r.rank; if(r.rank<=4)s.ranks[r.rank-1]++; s.pts+=r.finalPts; s.pointMoney+=r.money;
+      if(r.rank===1)s.top++; if(r.rank<=2)s.renta++; if(r.rank===g.playerCount)s.last++; if(r.yakitori)s.yaki++; s.form.push(r.rank);
+    });
+    (g.tobi||[]).forEach(t=>{ const b=g.results[t.busted],w=g.results[t.buster]; if(b&&st[b.memberId])st[b.memberId].tobiBust++; if(w&&st[w.memberId])st[w.memberId].tobiWin++; });
+  });
+  state.chips.filter(c=>inPeriod(c.date)).forEach(c=>{ c.entries.forEach(e=>{ const s=st[e.memberId]; if(!s)return; s.chips+=e.chips; s.chipMoney+=e.money; }); });
+  return Object.values(st).map(s=>({...s,money:s.pointMoney+s.chipMoney})).filter(s=>s.games>0||s.chips!==0||s.chipMoney!==0);
+}
+
+/* ===== 分析エンジン（既存データから算出・analytics.jsと同一・Node検証済み） ===== */
+function pGames(){ return state.games.filter(g=>inPeriod(g.date)); }
+function pChips(){ return state.chips.filter(c=>inPeriod(c.date)); }
+function byTime(gs){ return [...gs].sort((a,b)=>a.createdAt-b.createdAt); }
+function seatStats(games,memberId){ const seats=Array.from({length:4},()=>({games:0,rankSum:0,money:0,top:0})); games.forEach(g=>g.results.forEach((r,i)=>{ if(r.memberId===memberId){ const s=seats[i]; s.games++; s.rankSum+=r.rank; s.money+=r.money; if(r.rank===1)s.top++; }})); return seats.map((s,i)=>({wind:WINDS[i],games:s.games,avgRank:s.games?s.rankSum/s.games:null,money:s.money,top:s.top})); }
+function rivalry(games){ const m={}; games.forEach(g=>(g.tobi||[]).forEach(t=>{ const b=g.results[t.buster],d=g.results[t.busted]; if(!b||!d)return; m[b.memberId]=m[b.memberId]||{}; m[b.memberId][d.memberId]=(m[b.memberId][d.memberId]||0)+1; })); return m; }
+function dayMoney(games,chips){ const day={}; games.forEach(g=>g.results.forEach(r=>{ day[g.date]=day[g.date]||{}; day[g.date][r.memberId]=(day[g.date][r.memberId]||0)+r.money; })); (chips||[]).forEach(c=>c.entries.forEach(e=>{ day[c.date]=day[c.date]||{}; day[c.date][e.memberId]=(day[c.date][e.memberId]||0)+e.money; })); return day; }
+function dailyChampions(games,chips){ const day=dayMoney(games,chips); return Object.keys(day).sort().map(date=>{ let win=null,mx=-Infinity; Object.keys(day[date]).forEach(id=>{ if(day[date][id]>mx){mx=day[date][id];win=id;} }); return {date,winnerId:win,money:mx}; }); }
+function monthlyAwards(games,chips){ const mM={},mL={}; games.forEach(g=>{ const mo=g.date.slice(0,7); g.results.forEach(r=>{ mM[mo]=mM[mo]||{}; mM[mo][r.memberId]=(mM[mo][r.memberId]||0)+r.money; mL[mo]=mL[mo]||{}; if(r.rank===g.playerCount) mL[mo][r.memberId]=(mL[mo][r.memberId]||0)+1; }); }); (chips||[]).forEach(c=>{ const mo=c.date.slice(0,7); c.entries.forEach(e=>{ mM[mo]=mM[mo]||{}; mM[mo][e.memberId]=(mM[mo][e.memberId]||0)+e.money; }); }); const out={}; Object.keys(mM).forEach(mo=>{ let mvp=null,mx=-Infinity; Object.keys(mM[mo]).forEach(id=>{ if(mM[mo][id]>mx){mx=mM[mo][id];mvp=id;} }); let lk=null,ml=0; Object.keys(mL[mo]||{}).forEach(id=>{ if(mL[mo][id]>ml){ml=mL[mo][id];lk=id;} }); out[mo]={mvpId:mvp,mvpMoney:mx,lasKingId:lk,lasts:ml}; }); return out; }
+function streaks(games,memberId){ const seq=[]; byTime(games).forEach(g=>g.results.forEach(r=>{ if(r.memberId===memberId) seq.push({rank:r.rank,pc:g.playerCount}); })); let maxW=0,maxL=0,curW=0,w=0,l=0; seq.forEach(x=>{ if(x.rank===1){w++;maxW=Math.max(maxW,w);}else w=0; if(x.rank===x.pc){l++;maxL=Math.max(maxL,l);}else l=0; }); for(let i=seq.length-1;i>=0;i--){ if(seq[i].rank===1)curW++; else break; } return {maxWin:maxW,maxLast:maxL,curWin:curW,count:seq.length}; }
+function bestWorst(games,chips,memberId){ let bH=null,wH=null; games.forEach(g=>g.results.forEach(r=>{ if(r.memberId===memberId){ if(bH===null||r.finalPts>bH.pts)bH={pts:r.finalPts,date:g.date}; if(wH===null||r.finalPts<wH.pts)wH={pts:r.finalPts,date:g.date}; }})); const day=dayMoney(games,chips); let bD=null,wD=null; Object.keys(day).forEach(date=>{ if(day[date][memberId]!=null){ const v=day[date][memberId]; if(bD===null||v>bD.money)bD={money:v,date}; if(wD===null||v<wD.money)wD={money:v,date}; }}); return {bestH:bH,worstH:wH,bestD:bD,worstD:wD}; }
+function recentForm(games,memberId,n){ n=n||5; const ranks=[]; byTime(games).forEach(g=>g.results.forEach(r=>{ if(r.memberId===memberId)ranks.push(r.rank); })); if(ranks.length===0)return {recent:null,overall:null,label:'-'}; const overall=ranks.reduce((a,b)=>a+b,0)/ranks.length; const rec=ranks.slice(-n); const recent=rec.reduce((a,b)=>a+b,0)/rec.length; let label='ふつう'; if(recent<=overall-0.3)label='好調'; else if(recent>=overall+0.3)label='不調'; return {recent,overall,label,n:rec.length}; }
+function attendance(games){ const dates=[...new Set(games.map(g=>g.date))].sort(); const played={}; games.forEach(g=>g.results.forEach(r=>{ played[r.memberId]=played[r.memberId]||new Set(); played[r.memberId].add(g.date); })); const per={}; Object.keys(played).forEach(id=>{ per[id]={played:played[id].size,rate:played[id].size/(dates.length||1)}; }); return {sessions:dates.length,dates,per}; }
+function yakumanStats(games){ const cnt={},list=[]; games.forEach(g=>(g.yakuman||[]).forEach(y=>{ cnt[y.memberId]=(cnt[y.memberId]||0)+1; list.push({date:g.date,memberId:y.memberId,level:y.level||'役満'}); })); return {count:cnt,list}; }
+function titles(games,chips,memberId){ const t=[]; const st=streaks(games,memberId); const rv=rivalry(games); const tw=Object.values(rv[memberId]||{}).reduce((a,b)=>a+b,0); let g=0,top=0,last=0; games.forEach(gm=>gm.results.forEach(r=>{ if(r.memberId===memberId){ g++; if(r.rank===1)top++; if(r.rank===gm.playerCount)last++; }})); const att=attendance(games); const ym=yakumanStats(games).count[memberId]||0; if(ym>0)t.push('役満達成'); if(st.maxWin>=3)t.push('連勝'+st.maxWin); if(tw>=3)t.push('トビ職人'); if(g>=5&&top/g>=0.4)t.push('トップ職人'); if(g>=5&&last/g<=0.15)t.push('ラス回避'); if(att.per[memberId]&&att.per[memberId].rate===1&&att.sessions>=2)t.push('皆勤'); return t; }
+
+/* ===== プロフィール（本人識別・端末ローカル） ===== */
+const LS_PROFILE='mahjong_profile';
+let profile=loadProfile();
+function loadProfile(){ try{ return JSON.parse(localStorage.getItem(LS_PROFILE)||'{}'); }catch(e){ return {}; } }
+function saveProfile(p){ profile=p; localStorage.setItem(LS_PROFILE,JSON.stringify(p)); }
+function whoAmI(){ return profile.memberId||''; }
+function requirePin(){ if(!profile.pin) return true; const v=prompt('PINを入力してください（削除・編集の保護）'); return v===profile.pin; }
+
+/* ===== ダッシュボード ===== */
+let boardSort={key:'money',dir:-1};
+function setPeriod(p){ period=p; document.querySelectorAll('#periodSeg button,#aPeriodSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===p)); renderDashboard(); renderAnalysis(); }
+function sortBoard(k){ if(boardSort.key===k)boardSort.dir*=-1; else boardSort={key:k,dir:-1}; renderDashboard(); }
+function renderDashboard(){
+  const stats=computeStats(); const tbl=$('boardTable');
+  if(stats.length===0){ tbl.innerHTML='<tr><td style="padding:26px 10px;text-align:center;color:var(--muted);font-size:13.5px;">🀄 まだ成績がありません<br>「入力」から対局を保存しましょう</td></tr>'; destroyChart('moneyChart'); destroyChart('rankChart'); destroyChart('transChart'); $('moneyChartCard').style.display='none'; $('rankChartCard').style.display='none'; $('transChartCard').style.display='none'; return; }
+  $('moneyChartCard').style.display=''; $('rankChartCard').style.display='';
+  const k=boardSort.key,d=boardSort.dir;
+  stats.sort((a,b)=>{ let av,bv; if(k==='name')return a.name.localeCompare(b.name)*d; if(k==='avg'){av=a.games?a.rankSum/a.games:99;bv=b.games?b.rankSum/b.games:99;} else if(k==='top'){av=a.games?a.top/a.games:0;bv=b.games?b.top/b.games:0;} else if(k==='last'){av=a.games?a.last/a.games:0;bv=b.games?b.last/b.games:0;} else {av=a[k];bv=b[k];} return (av-bv)*d; });
+  const arrow=key=>boardSort.key===key?(boardSort.dir<0?' ▾':' ▴'):'';
+  let html=`<tr><th class="name" onclick="sortBoard('name')">メンバー${arrow('name')}</th><th onclick="sortBoard('games')">局数${arrow('games')}</th><th onclick="sortBoard('avg')">平均着${arrow('avg')}</th><th onclick="sortBoard('top')">ﾄｯﾌﾟ率${arrow('top')}</th><th onclick="sortBoard('last')">ﾗｽ率${arrow('last')}</th><th onclick="sortBoard('pts')">累計pt${arrow('pts')}</th><th onclick="sortBoard('chips')">ﾁｯﾌﾟ${arrow('chips')}</th><th onclick="sortBoard('money')">収支${arrow('money')}</th></tr>`;
+  stats.forEach((s,idx)=>{
+    const medal=k==='money'&&d<0?(['🥇','🥈','🥉'][idx]||''):'';
+    const isMe=s.id===whoAmI();
+    html+=`<tr class="clickable ${isMe?'me-row':''}" onclick="showMemberDetail('${s.id}')"><td class="name">${medal?'<span class="medal">'+medal+'</span> ':''}${escapeHtml(s.name)}${isMe?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</td><td>${s.games}</td><td>${s.games?(s.rankSum/s.games).toFixed(2):'-'}</td><td>${s.games?pct(s.top/s.games):'-'}</td><td>${s.games?pct(s.last/s.games):'-'}</td><td class="${clsPN(s.pts)}">${fmtPts(s.pts)}</td><td class="${clsPN(s.chips)}">${s.chips>0?'+':''}${s.chips}</td><td class="${clsPN(s.money)}">${fmtSignYen(s.money)}</td></tr>`;
+  });
+  tbl.innerHTML=html; drawMoneyChart(stats); drawRankChart(stats.filter(s=>s.games>0)); drawTransitionChart();
+}
+function showMemberDetail(id){
+  const s=computeStats().find(x=>x.id===id); if(!s)return;
+  const g=s.games, cols=['var(--r1)','var(--r2)','var(--r3)','var(--r4)'];
+  let bars=''; s.ranks.forEach((c,i)=>{ if(c>0)bars+=`<span style="width:${c/Math.max(g,1)*100}%;background:${cols[i]};">${i+1}着 ${c}</span>`; });
+  const recent=s.form.slice(-12).map(r=>`<span class="rk rk${r}" style="margin:1px;">${r}</span>`).join('');
+  const G=pGames(),C=pChips();
+  const ss=seatStats(G,id).filter(x=>x.games>0);
+  const stk=streaks(G,id), bw=bestWorst(G,C,id), rf=recentForm(G,id), at=(attendance(G).per[id]||{played:0,rate:0}), tt=titles(G,C,id);
+  const seatHtml=ss.map(x=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line);"><span>${x.wind}家</span><span>${x.games}局・平均${x.avgRank.toFixed(2)}・<span class="${clsPN(x.money)}">${fmtSignYen(x.money)}</span></span></div>`).join('')||'<span class="sub">データなし</span>';
+  const fb=rf.label==='好調'?'#1d7a4d':rf.label==='不調'?'#c0392b':'#6b7b76';
+  const extra=`${tt.length?'<div style="margin-top:14px;">'+tt.map(t=>`<span class="chip-badge">${escapeHtml(t)}</span>`).join('')+'</div>':''}
+    <div class="kv" style="margin-top:12px;">
+      <div class="box"><div class="lab">調子（直近${rf.n||0}戦）</div><div class="val" style="font-size:16px;color:${fb};">${rf.label}</div></div>
+      <div class="box"><div class="lab">最長 連勝 / 連続ラス</div><div class="val" style="font-size:16px;">${stk.maxWin} / ${stk.maxLast}</div></div>
+      <div class="box"><div class="lab">自己ベスト半荘</div><div class="val ${bw.bestH?clsPN(bw.bestH.pts):''}" style="font-size:16px;">${bw.bestH?fmtPts(bw.bestH.pts):'-'}</div></div>
+      <div class="box"><div class="lab">自己ワースト半荘</div><div class="val ${bw.worstH?clsPN(bw.worstH.pts):''}" style="font-size:16px;">${bw.worstH?fmtPts(bw.worstH.pts):'-'}</div></div>
+      <div class="box"><div class="lab">最高/最低の日</div><div class="val" style="font-size:13px;">${bw.bestD?fmtSignYen(bw.bestD.money):'-'} / ${bw.worstD?fmtSignYen(bw.worstD.money):'-'}</div></div>
+      <div class="box"><div class="lab">参加率</div><div class="val" style="font-size:16px;">${at.played}回 (${Math.round(at.rate*100)}%)</div></div>
+    </div>
+    <div style="margin-top:12px;font-size:12px;color:var(--muted);font-weight:600;">席別成績</div>
+    <div style="margin-top:4px;">${seatHtml}</div>`;
+  openModal(`<div class="sh"><h3>${escapeHtml(s.name)}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="kv">
+      <div class="box"><div class="lab">対局数</div><div class="val">${g}</div></div>
+      <div class="box"><div class="lab">平均着順</div><div class="val">${g?(s.rankSum/g).toFixed(2):'-'}</div></div>
+      <div class="box"><div class="lab">累計ポイント</div><div class="val ${clsPN(s.pts)}">${fmtPts(s.pts)}</div></div>
+      <div class="box"><div class="lab">累計収支</div><div class="val ${clsPN(s.money)}">${fmtSignYen(s.money)}</div></div>
+      <div class="box"><div class="lab">トップ率</div><div class="val">${g?pct(s.top/g):'-'}</div></div>
+      <div class="box"><div class="lab">ラス回避率</div><div class="val">${g?pct(1-s.last/g):'-'}</div></div>
+      <div class="box"><div class="lab">連対率(1-2着)</div><div class="val">${g?pct(s.renta/g):'-'}</div></div>
+      <div class="box"><div class="lab">累計チップ</div><div class="val ${clsPN(s.chips)}">${s.chips>0?'+':''}${s.chips}枚</div></div>
+      <div class="box"><div class="lab">飛ばした / 飛んだ</div><div class="val" style="font-size:16px;">${s.tobiWin} / ${s.tobiBust}</div></div>
+      <div class="box"><div class="lab">焼き鳥</div><div class="val" style="font-size:16px;">${s.yaki}回</div></div>
+    </div>
+    <div style="margin-top:14px;font-size:12px;color:var(--muted);font-weight:600;">着順分布</div>
+    <div class="distbar">${bars||'<span style="background:#ccc;width:100%;">-</span>'}</div>
+    <div style="margin-top:12px;font-size:12px;color:var(--muted);font-weight:600;">最近の着順（古い→新しい）</div>
+    <div style="margin-top:6px;">${recent||'-'}</div>
+    ${extra}
+    <div style="margin-top:14px;font-size:11px;color:var(--muted);">ポイント収支 ${fmtSignYen(s.pointMoney)} ・ チップ収支 ${fmtSignYen(s.chipMoney)}</div>`);
+}
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function drawMoneyChart(stats){
+  if(typeof Chart==='undefined'){ $('moneyChartCard').style.display='none'; return; }
+  destroyChart('moneyChart'); const arr=[...stats].sort((a,b)=>b.money-a.money);
+  charts.moneyChart=new Chart($('moneyChart'),{type:'bar',data:{labels:arr.map(s=>s.name),datasets:[{data:arr.map(s=>s.money),backgroundColor:arr.map(s=>s.money>=0?'rgba(29,122,77,.85)':'rgba(192,57,43,.85)'),borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtSignYen(c.raw)}}},scales:{x:{ticks:{callback:v=>'¥'+v.toLocaleString()}},y:{ticks:{font:{size:12}}}}}});
+}
+function drawRankChart(stats){
+  if(typeof Chart==='undefined'){ $('rankChartCard').style.display='none'; return; }
+  destroyChart('rankChart'); if(stats.length===0){ $('rankChartCard').style.display='none'; return; }
+  const arr=[...stats].sort((a,b)=>(a.rankSum/a.games)-(b.rankSum/b.games)); const cols=['#c8a24a','#5b8def','#7a8a86','#c0566b'];
+  const ds=[0,1,2,3].map(i=>({label:(i+1)+'着',data:arr.map(s=>s.ranks[i]),backgroundColor:cols[i],borderRadius:3,stack:'s'}));
+  charts.rankChart=new Chart($('rankChart'),{type:'bar',data:{labels:arr.map(s=>s.name),datasets:ds},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}},scales:{x:{stacked:true,ticks:{precision:0}},y:{stacked:true,ticks:{font:{size:12}}}}}});
+}
+
+/* ===== 遷移グラフ（累積収支の推移） ===== */
+function buildTransitionSeries(){
+  const games=[...state.games].filter(g=>inPeriod(g.date)).sort((a,b)=>a.createdAt-b.createdAt);
+  const memberIds=[]; games.forEach(g=>g.results.forEach(r=>{ if(memberIds.indexOf(r.memberId)<0)memberIds.push(r.memberId); }));
+  const labels=games.map((g,i)=>String(i+1));
+  const cum={}, series={}; memberIds.forEach(id=>{ cum[id]=0; series[id]=[]; });
+  games.forEach(g=>{ const inG={}; g.results.forEach(r=>{ inG[r.memberId]=r.money; }); memberIds.forEach(id=>{ cum[id]+=(inG[id]||0); series[id].push(cum[id]); }); });
+  return {labels,memberIds,series};
+}
+function drawTransitionChart(){
+  if(typeof Chart==='undefined'){ $('transChartCard').style.display='none'; return; }
+  destroyChart('transChart');
+  const {labels,memberIds,series}=buildTransitionSeries();
+  if(labels.length<2||memberIds.length===0){ $('transChartCard').style.display='none'; return; }
+  $('transChartCard').style.display='';
+  const palette=['#c8a24a','#5b8def','#1d7a4d','#c0566b','#8e6fc0','#d98a3d','#3aa6a6','#b0517f','#6b8e23','#777'];
+  const ds=memberIds.map((id,i)=>({label:memberName(id),data:series[id],borderColor:palette[i%palette.length],backgroundColor:palette[i%palette.length],tension:.25,borderWidth:2,pointRadius:2}));
+  charts.transChart=new Chart($('transChart'),{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtSignYen(c.raw)}}},scales:{y:{ticks:{callback:v=>'¥'+Number(v).toLocaleString()}},x:{title:{display:true,text:'対局数',font:{size:10}}}}}});
+}
+
+/* ===== 分析タブ描画 ===== */
+function renderAnalysis(){
+  const body=$('analysisBody'); if(!body)return;
+  const G=pGames(), C=pChips();
+  if(state.games.length===0){ body.innerHTML='<div class="empty"><div class="big">🔎</div>対局を保存すると分析が表示されます</div>'; return; }
+  let h='';
+  const ma=monthlyAwards(G,C); const months=Object.keys(ma).sort().reverse();
+  if(months.length){ h+='<div class="card"><h2><span class="ico">🏅</span>月間 MVP / ラス王</h2>';
+    months.forEach(mo=>{ const a=ma[mo]; h+=`<div class="award"><div class="ic" style="background:#fbeccb;color:#9a6a00;">M</div><div style="flex:1;"><b>${mo}</b>　MVP: ${a.mvpId?escapeHtml(memberName(a.mvpId)):'-'} <span class="${clsPN(a.mvpMoney)}">${fmtSignYen(a.mvpMoney||0)}</span><br><span class="sub">ラス王: ${a.lasKingId?escapeHtml(memberName(a.lasKingId)):'-'}（${a.lasts}回）</span></div></div>`; });
+    h+='</div>'; }
+  const dc=dailyChampions(G,C);
+  if(dc.length){ h+='<div class="card"><h2><span class="ico">📅</span>日別 優勝者</h2>';
+    [...dc].reverse().forEach(d=>{ h+=`<div class="award"><div class="ic" style="background:#e6f5ec;color:#1d7a4d;">★</div><div style="flex:1;"><b>${d.date}</b>　${d.winnerId?escapeHtml(memberName(d.winnerId)):'-'} <span class="${clsPN(d.money)}">${fmtSignYen(d.money)}</span></div></div>`; });
+    h+='</div>'; }
+  const rv=rivalry(G);
+  const involved=state.members.filter(m=>rv[m.id]||Object.values(rv).some(o=>o[m.id])).map(m=>m.id);
+  if(involved.length){ h+='<div class="card"><h2><span class="ico">⚔️</span>飛ばし合い</h2><div class="scroll-x"><table class="rivalry-tbl"><tr><th>＼</th>'+involved.map(id=>`<th>${escapeHtml(memberName(id).slice(0,3))}</th>`).join('')+'</tr>';
+    involved.forEach(bi=>{ h+='<tr><th>'+escapeHtml(memberName(bi).slice(0,3))+'</th>'+involved.map(di=>{ const v=(rv[bi]&&rv[bi][di])||0; return `<td style="${v?'background:#fde2e2;font-weight:700;color:#c0392b;':''}">${bi===di?'—':(v||'')}</td>`; }).join('')+'</tr>'; });
+    h+='</table></div><div class="sub" style="margin-top:6px;">行＝飛ばした人 → 列＝飛んだ人（数字＝回数）</div></div>'; }
+  const withT=state.members.map(m=>({m,t:titles(G,C,m.id)})).filter(x=>x.t.length);
+  if(withT.length){ h+='<div class="card"><h2><span class="ico">🎖️</span>称号</h2>'; withT.forEach(x=>{ h+=`<div style="margin-bottom:7px;"><b style="font-size:13px;">${escapeHtml(x.m.name)}</b> ${x.t.map(t=>`<span class="chip-badge">${escapeHtml(t)}</span>`).join('')}</div>`; }); h+='</div>'; }
+  const ym=yakumanStats(G);
+  if(ym.list.length){ h+='<div class="card"><h2><span class="ico">🀄</span>役満・大物手コレクション</h2>'; [...ym.list].reverse().forEach(y=>{ h+=`<div class="award"><div class="ic" style="background:#f6ecc8;color:#8a6d1a;">役</div><div style="flex:1;"><b>${escapeHtml(memberName(y.memberId))}</b> <span class="chip-badge" style="background:#fbeccb;color:#9a6a00;">${escapeHtml(y.level)}</span> <span class="sub">${y.date}</span></div></div>`; }); h+='</div>'; }
+  if(h===''){ h='<div class="empty"><div class="big">🔎</div>この期間の分析データがありません</div>'; }
+  body.innerHTML=h;
+}
+
+/* ===== 履歴 ===== */
+function settleTransfers(net){
+  const W=Object.keys(net).filter(id=>net[id]>0).map(id=>({id,a:net[id]})).sort((x,y)=>y.a-x.a);
+  const L=Object.keys(net).filter(id=>net[id]<0).map(id=>({id,a:-net[id]})).sort((x,y)=>y.a-x.a);
+  const tr=[]; let i=0,j=0;
+  while(i<L.length&&j<W.length){ const amt=Math.min(L[i].a,W[j].a); if(amt>0)tr.push({from:L[i].id,to:W[j].id,amt}); L[i].a-=amt; W[j].a-=amt; if(L[i].a<=0)i++; if(W[j].a<=0)j++; }
+  return tr;
+}
+function gameCardHtml(it){
+  const ranked=[...it.results].sort((a,b)=>a.rank-b.rank);
+  const yk=(it.yakuman||[]).map(y=>y.memberId);
+  const rows=ranked.map(r=>{ let mk=''; if(r.tobi&&r.tobi!==0)mk+='<span class="mk t">飛</span>'; if(r.yakitori)mk+='<span class="mk y">焼</span>'; if(yk.indexOf(r.memberId)>=0)mk+='<span class="mk" style="background:#fbeccb;color:#9a6a00;">役</span>';
+    return `<div class="gp"><span class="rk rk${r.rank}">${r.rank}</span><span class="pname">${escapeHtml(r.name)}${mk}</span><span style="text-align:right;color:#6b7b76;">${r.finalScore.toLocaleString()}</span><span style="text-align:right;" class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</span><span style="text-align:right;" class="${clsPN(r.money)}">${fmtSignYen(r.money)}</span></div>`; }).join('');
+  return `<div class="game"><div class="gh"><span class="date"><span class="pill">${it.playerCount}人</span>${it.yenPerPoint!=null?' <span class="pill">'+it.yenPerPoint+'円</span>':''}${it.recordedBy?' <span class="sub">記録:'+escapeHtml(memberName(it.recordedBy))+'</span>':''}</span><span class="btnrow"><button class="btn ghost mini" onclick="loadGameToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteGame('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
+}
+function chipCardHtml(it){
+  const sorted=[...it.entries].sort((a,b)=>b.chips-a.chips);
+  const rows=sorted.map(e=>`<div class="gp c"><span class="pname">${escapeHtml(e.name)}</span><span style="text-align:right;" class="${clsPN(e.chips)}">${e.chips>0?'+':''}${e.chips}枚</span><span style="text-align:right;" class="${clsPN(e.money)}">${fmtSignYen(e.money)}</span></div>`).join('');
+  return `<div class="game chip"><div class="gh"><span class="date"><span class="pill c">チップ集計</span></span><span class="btnrow"><button class="btn ghost mini" onclick="loadChipToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteChip('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
+}
+function renderHistory(){
+  const list=$('historyList');
+  if(state.games.length===0 && state.chips.length===0){ list.innerHTML='<div class="empty"><div class="big">📜</div>まだ記録がありません</div>'; return; }
+  const dates=[...new Set([...state.games.map(g=>g.date),...state.chips.map(c=>c.date)])].sort().reverse();
+  const dm=dayMoney(state.games,state.chips);
+  list.innerHTML=dates.map(date=>{
+    const dg=state.games.filter(g=>g.date===date).sort((a,b)=>a.createdAt-b.createdAt);
+    const dc=state.chips.filter(c=>c.date===date);
+    const net=dm[date]||{};
+    const totals=Object.keys(net).map(id=>({id,net:net[id]})).sort((a,b)=>b.net-a.net);
+    const tr=settleTransfers(net);
+    const totalsHtml=totals.map(t=>`<div class="dt"><span class="dtn">${escapeHtml(memberName(t.id))}${t.id===whoAmI()?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</span><span class="${clsPN(t.net)}" style="font-weight:700;">${fmtSignYen(t.net)}</span></div>`).join('');
+    const trHtml=tr.length?tr.map(x=>`<div class="pay">${escapeHtml(memberName(x.from))} <span class="ar">→</span> ${escapeHtml(memberName(x.to))} <b>¥${x.amt.toLocaleString('ja-JP')}</b></div>`).join(''):'<div class="sub">精算なし（収支ゼロ）</div>';
+    const details=dg.map(gameCardHtml).join('')+dc.map(chipCardHtml).join('');
+    return `<div class="daycard">
+      <div class="dayhead"><span class="date">📅 ${date}</span><span class="pill">${dg.length}半荘${dc.length?' ＋チップ':''}</span></div>
+      <div class="daygrid">${totalsHtml}</div>
+      <div class="settle"><div class="sttl">💴 当日の精算（誰が誰に払う）</div>${trHtml}</div>
+      <details class="dayd"><summary>半荘の明細を見る（${dg.length}）</summary><div style="margin-top:8px;">${details}</div></details>
+    </div>`;
+  }).join('');
+}
+async function deleteGame(id){ if(!requirePin())return; if(!confirm('この対局を削除しますか？'))return; await removeGame(id); renderHistory(); toast('削除しました'); }
+async function deleteChip(id){ if(!requirePin())return; if(!confirm('このチップ集計を削除しますか？'))return; await removeChip(id); renderHistory(); toast('削除しました'); }
+
+/* ===== メンバー ===== */
+function renderMembers(){
+  const list=$('memberList');
+  if(state.members.length===0){ list.innerHTML='<div class="empty"><div class="big">👥</div>メンバーを追加してください</div>'; return; }
+  list.innerHTML=state.members.map(m=>`<div class="mitem ${m.active===false?'off':''}"><div class="avatar">${escapeHtml(m.name.slice(0,1))}</div><div class="mn">${escapeHtml(m.name)} ${m.active===false?'<span class="tag">休止中</span>':''}</div><button class="btn ghost mini" onclick="renameMember('${m.id}')">改名</button><button class="btn ghost mini" onclick="toggleMember('${m.id}')">${m.active===false?'復帰':'休止'}</button><button class="btn danger mini" onclick="deleteMember('${m.id}')">削除</button></div>`).join('');
+}
+async function addMember(){ const inp=$('newMemberName'),name=inp.value.trim(); if(!name){ toast('名前を入力してください'); return; } if(state.members.some(m=>m.name===name)){ toast('同じ名前があります'); return; } await upsertMember({id:uid(),name,active:true}); inp.value=''; renderMembers(); }
+async function renameMember(id){ const m=state.members.find(x=>x.id===id); if(!m)return; const name=prompt('新しい名前',m.name); if(name===null)return; const nm=name.trim(); if(!nm)return; await upsertMember({...m,name:nm}); renderMembers(); }
+async function toggleMember(id){ const m=state.members.find(x=>x.id===id); if(!m)return; await upsertMember({...m,active:m.active===false}); renderMembers(); }
+async function deleteMember(id){ const used=state.games.some(g=>g.results.some(r=>r.memberId===id))||state.chips.some(c=>c.entries.some(e=>e.memberId===id)); if(!confirm(used?'このメンバーは記録に含まれます。削除すると集計から外れます。削除しますか？':'削除しますか？'))return; await removeMember(id); renderMembers(); }
+
+/* ===== 設定 ===== */
+function fillSettingsForm(){
+  const s=state.settings;
+  $('set-start').value=s.startPts; $('set-return').value=s.returnPts;
+  $('set-tobi').value=s.tobiBonus; $('set-yaki').value=s.yakitoriPenalty;
+  $('set-yenpt').value=s.yenPerPoint; $('set-yenchip').value=s.yenPerChip;
+  s.uma4.forEach((v,i)=>$('uma4-'+i).value=v); s.uma3.forEach((v,i)=>$('uma3-'+i).value=v);
+  $('roomInput').value=loadCloudCfg().roomId||ROOM_ID;
+  if($('profMember')){ $('profMember').innerHTML='<option value="">（未設定）</option>'+sortedActiveMembers().map(m=>`<option value="${m.id}" ${m.id===profile.memberId?'selected':''}>${escapeHtml(m.name)}</option>`).join(''); $('profPin').value=profile.pin||''; }
+  const cs=$('cloudStatus');
+  if(mode==='cloud'){ cs.style.display='block'; cs.style.background='#e6f5ec'; cs.style.borderColor='#bfe3cd'; cs.style.color='#1d7a4d'; cs.textContent='☁️ クラウド同期中（部屋: '+currentRoom()+'）'; }
+  else if(cloudErr){ cs.style.display='block'; cs.style.background='#fdeaea'; cs.style.borderColor='#f3c0c0'; cs.style.color='#c0392b'; cs.textContent='接続エラー: '+cloudErr+'（ローカルで動作中）'; }
+  else cs.style.display='none';
+}
+function applyUmaPreset(n){ const v=$('umaPreset'+n).value; if(!v)return; v.split(',').forEach((x,i)=>$('uma'+n+'-'+i).value=x); }
+async function saveSettingsFromForm(){
+  const s={...state.settings};
+  s.startPts=parseInt($('set-start').value,10)||25000;
+  s.returnPts=parseInt($('set-return').value,10)||s.startPts;
+  s.tobiBonus=parseFloat($('set-tobi').value)||0;
+  s.yakitoriPenalty=parseFloat($('set-yaki').value)||0;
+  s.yenPerPoint=parseFloat($('set-yenpt').value)||0;
+  s.yenPerChip=parseFloat($('set-yenchip').value)||0;
+  s.uma4=[0,1,2,3].map(i=>parseFloat($('uma4-'+i).value)||0);
+  s.uma3=[0,1,2].map(i=>parseFloat($('uma3-'+i).value)||0);
+  await saveSettings(s); toast('設定を保存しました'); recalc();
+}
+function saveProfileFromForm(){ const mid=$('profMember').value; const pin=$('profPin').value.trim(); saveProfile({memberId:mid||'',pin:pin||''}); updateMeBadge(); renderAll(); toast('プロフィールを保存しました'); }
+function updateMeBadge(){ const el=$('meBadge'); if(!el)return; const nm=whoAmI()?memberName(whoAmI()):''; if(nm){ el.textContent='👤 '+nm; el.style.display=''; } else { el.style.display='none'; } }
+
+/* ===== データ管理 ===== */
+function exportJSON(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mahjong-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); }
+function importJSON(ev){
+  const f=ev.target.files[0]; if(!f)return; const rd=new FileReader();
+  rd.onload=async()=>{ try{
+    const data=JSON.parse(rd.result);
+    if(!data.members||!data.games){ toast('形式が違います'); return; }
+    if(!confirm('読み込んだデータを統合しますか？（同じIDは上書き）'))return;
+    const mm={}; [...state.members,...data.members].forEach(m=>mm[m.id]=m);
+    const gg={}; [...state.games,...data.games].forEach(g=>gg[g.id]=g);
+    const cc={}; [...state.chips,...(data.chips||[])].forEach(c=>cc[c.id]=c);
+    state.members=Object.values(mm); state.games=Object.values(gg); state.chips=Object.values(cc);
+    if(data.settings)state.settings={...DEFAULT_SETTINGS,...data.settings};
+    if(mode==='cloud'){ for(const m of state.members)await cloudUpsertMember(m); for(const g of state.games)await cloudUpsertGame(g); for(const c of state.chips)await cloudUpsertChip(c); await cloudSaveSettings(state.settings); }
+    else persistLocal();
+    renderAll(); toast('読み込みました');
+  }catch(e){ toast('読み込み失敗: '+e.message); } };
+  rd.readAsText(f);
+}
+async function generateSampleData(){
+  if(!confirm('動作確認用のサンプル（約20日・約100半荘＋チップ、飛び/焼き鳥/役満入り）を追加します。\nよろしいですか？ あとで「全データを消去」で消せます。')) return;
+  const names=['アキラ','ボブ','カズ','ダイ','エリ','フウ','ゲン','ハル'];
+  for(const nm of names){ if(!state.members.some(m=>m.name===nm)){ const m={id:uid(),name:nm,active:true}; state.members.push(m); if(mode==='cloud')await cloudUpsertMember(m); } }
+  if(mode==='local')persistLocal();
+  const ids=state.members.filter(m=>m.active!==false).map(m=>m.id);
+  const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  const pick=(arr,k)=>{ const c=arr.slice(),o=[]; for(let i=0;i<k;i++)o.push(c.splice(rnd(0,c.length-1),1)[0]); return o; };
+  const yakus=['跳満','倍満','三倍満','役満','オールスター'];
+  const today=new Date(); let t=Date.now()-100000000; const ng=[], nc=[];
+  for(let d=19; d>=0; d--){
+    const dt=new Date(today); dt.setDate(today.getDate()-d*2); const date=dt.toISOString().slice(0,10);
+    const rate=[30,50,50,100][rnd(0,3)]; const nH=rnd(4,6);
+    for(let h=0;h<nH;h++){
+      const seats=pick(ids,4); const sc=[25000,25000,25000,25000];
+      for(let i=0;i<3;i++){ const dl=rnd(-15,22)*1000; sc[i]+=dl; sc[3]-=dl; }
+      const players=seats.map((id,i)=>({finalScore:sc[i],yakitori:Math.random()<0.07}));
+      let tobi=[]; const bi=players.findIndex(p=>p.finalScore<0);
+      if(bi>=0){ let tp=0; players.forEach((p,i)=>{ if(p.finalScore>players[tp].finalScore)tp=i; }); if(tp!==bi)tobi=[{busted:bi,buster:tp}]; }
+      const yk=[]; if(Math.random()<0.12)yk.push({memberId:seats[rnd(0,3)],level:yakus[rnd(0,yakus.length-1)]});
+      const res=computeSettlement(players, engineSettings(4,tobi,rate));
+      ng.push({ id:uid(),type:'game',date,playerCount:4,createdAt:t++,tobi,yenPerPoint:rate,recordedBy:seats[0],yakuman:yk,
+        results:seats.map((id,i)=>({memberId:id,name:memberName(id),finalScore:players[i].finalScore,yakitori:players[i].yakitori,rank:res[i].rank,uma:res[i].uma,oka:res[i].oka,tobi:res[i].tobi,yaki:res[i].yaki,finalPts:res[i].finalPts,money:res[i].money})) });
+    }
+    const cp=pick(ids,4); const ch=[0,0,0,0]; for(let i=0;i<3;i++){ const c=rnd(-3,3); ch[i]+=c; ch[3]-=c; }
+    nc.push({ id:uid(),type:'chip',date,createdAt:t++, entries:cp.map((id,i)=>({memberId:id,name:memberName(id),chips:ch[i],money:Math.round(ch[i]*state.settings.yenPerChip)})) });
+  }
+  if(mode==='cloud'){ toast('クラウドへ書き込み中…'); for(const g of ng)await cloudUpsertGame(g); for(const c of nc)await cloudUpsertChip(c); }
+  else { state.games.push(...ng); state.chips.push(...nc); persistLocal(); }
+  renderAll(); toast(ng.length+'半荘のサンプルを追加しました'); showTab('dash');
+}
+async function clearAll(){
+  if(!confirm('全データを消去します。元に戻せません。よろしいですか？'))return;
+  if(mode==='cloud'){ for(const g of [...state.games])await cloudRemoveGame(g.id); for(const c of [...state.chips])await cloudRemoveChip(c.id); for(const m of [...state.members])await cloudRemoveMember(m.id); }
+  state={members:[],games:[],chips:[],settings:{...DEFAULT_SETTINGS}};
+  if(mode==='local')persistLocal();
+  renderAll(); toast('消去しました');
+}
+
+/* ===== 保存レイヤ ===== */
+function persistLocal(){ localStorage.setItem(LS_KEY,JSON.stringify(state)); }
+function loadLocal(){ try{ const r=localStorage.getItem(LS_KEY); if(r){ const d=JSON.parse(r); state.members=d.members||[]; state.games=d.games||[]; state.chips=d.chips||[]; state.settings={...DEFAULT_SETTINGS,...(d.settings||{})}; } }catch(e){} }
+async function upsertMember(m){ const i=state.members.findIndex(x=>x.id===m.id); if(i>=0)state.members[i]=m; else state.members.push(m); if(mode==='cloud')await cloudUpsertMember(m); else persistLocal(); }
+async function removeMember(id){ state.members=state.members.filter(m=>m.id!==id); if(mode==='cloud')await cloudRemoveMember(id); else persistLocal(); }
+async function upsertGame(g){ const i=state.games.findIndex(x=>x.id===g.id); if(i>=0)state.games[i]=g; else state.games.push(g); if(mode==='cloud')await cloudUpsertGame(g); else persistLocal(); }
+async function removeGame(id){ state.games=state.games.filter(g=>g.id!==id); if(mode==='cloud')await cloudRemoveGame(id); else persistLocal(); }
+async function upsertChip(c){ const i=state.chips.findIndex(x=>x.id===c.id); if(i>=0)state.chips[i]=c; else state.chips.push(c); if(mode==='cloud')await cloudUpsertChip(c); else persistLocal(); }
+async function removeChip(id){ state.chips=state.chips.filter(c=>c.id!==id); if(mode==='cloud')await cloudRemoveChip(id); else persistLocal(); }
+async function saveSettings(s){ state.settings=s; if(mode==='cloud')await cloudSaveSettings(s); else persistLocal(); }
+
+/* ===== クラウド ===== */
+let fbApp=null,fbDb=null,fbAuth=null,fbUnsub=[];
+function loadCloudCfg(){ try{ return JSON.parse(localStorage.getItem(LS_CLOUD)||'{}'); }catch(e){ return {}; } }
+function saveCloudCfg(cfg){ localStorage.setItem(LS_CLOUD,JSON.stringify(cfg)); }
+function currentRoom(){ return loadCloudCfg().roomId||ROOM_ID; }
+function effectiveConfig(){ if(FIREBASE_CONFIG&&FIREBASE_CONFIG.projectId)return FIREBASE_CONFIG; const c=loadCloudCfg(); if(c.config&&c.config.projectId)return c.config; return null; }
+function roomRef(){ return fbDb.collection('rooms').doc(currentRoom()); }
+async function initCloud(){
+  const cfg=effectiveConfig(); if(!cfg){ mode='local'; return false; }
+  if(typeof firebase==='undefined'){ cloudErr='ライブラリ読込失敗（オフライン？）'; mode='local'; return false; }
+  try{
+    fbApp=firebase.apps.length?firebase.app():firebase.initializeApp(cfg);
+    fbAuth=firebase.auth(); fbDb=firebase.firestore();
+    await fbAuth.signInAnonymously();
+    await new Promise((res,rej)=>{ const t=setTimeout(()=>rej(new Error('認証タイムアウト')),12000); fbAuth.onAuthStateChanged(u=>{ if(u){ clearTimeout(t); res(); } }); });
+    subscribeCloud(); mode='cloud'; cloudErr=''; updateSyncBadge(); return true;
+  }catch(e){ cloudErr=(e&&e.message)||String(e); mode='local'; updateSyncBadge(); return false; }
+}
+function subscribeCloud(){
+  fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
+  fbUnsub.push(roomRef().collection('members').onSnapshot(s=>{ state.members=s.docs.map(d=>d.data()); renderAll(); }));
+  fbUnsub.push(roomRef().collection('games').onSnapshot(s=>{ state.games=s.docs.map(d=>d.data()); renderAll(); }));
+  fbUnsub.push(roomRef().collection('chips').onSnapshot(s=>{ state.chips=s.docs.map(d=>d.data()); renderAll(); }));
+  fbUnsub.push(roomRef().onSnapshot(d=>{ if(d.exists&&d.data().settings){ state.settings={...DEFAULT_SETTINGS,...d.data().settings}; renderAll(); } }));
+}
+async function cloudUpsertMember(m){ await roomRef().collection('members').doc(m.id).set(m); }
+async function cloudRemoveMember(id){ await roomRef().collection('members').doc(id).delete(); }
+async function cloudUpsertGame(g){ await roomRef().collection('games').doc(g.id).set(g); }
+async function cloudRemoveGame(id){ await roomRef().collection('games').doc(id).delete(); }
+async function cloudUpsertChip(c){ await roomRef().collection('chips').doc(c.id).set(c); }
+async function cloudRemoveChip(id){ await roomRef().collection('chips').doc(id).delete(); }
+async function cloudSaveSettings(s){ await roomRef().set({settings:s},{merge:true}); }
+async function connectCloudFromForm(){
+  const raw=$('fbConfigInput').value.trim(); const room=$('roomInput').value.trim()||'main'; let cfg=null;
+  if(raw){ try{ cfg=JSON.parse(raw); }catch(e){ try{ cfg=(new Function('return ('+raw+')'))(); }catch(e2){ toast('設定の形式が読み取れません'); return; } } if(!cfg.projectId){ toast('projectId が見つかりません'); return; } }
+  saveCloudCfg({config:cfg||loadCloudCfg().config,roomId:room});
+  toast('接続中…'); fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
+  const ok=await initCloud(); toast(ok?'クラウド接続しました ☁️':'接続失敗: '+cloudErr); fillSettingsForm(); updateSyncBadge();
+}
+function disconnectCloud(){ fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[]; const c=loadCloudCfg(); saveCloudCfg({...c,disabled:true}); mode='local'; cloudErr=''; loadLocal(); renderAll(); updateSyncBadge(); toast('ローカルモードに戻しました'); }
+
+/* ===== 同期バッジ / 共通描画 ===== */
+function updateSyncBadge(){ const b=$('syncBadge'),t=$('syncTxt'); b.className='sync '+(mode==='cloud'?'cloud':(cloudErr?'err':'local')); t.textContent=mode==='cloud'?'クラウド同期':(cloudErr?'ローカル(未接続)':'ローカル'); }
+function renderAll(){
+  const active=document.querySelector('.tab.active');
+  if(active){ const id=active.id.replace('tab-',''); if(id==='dash')renderDashboard(); else if(id==='analysis')renderAnalysis(); else if(id==='history')renderHistory(); else if(id==='members')renderMembers(); else if(id==='settings')fillSettingsForm(); }
+  if(inputMode==='game'){ if($('seat-m-0')) refreshSeatMembers(); }
+  else if(inputMode==='chip' && $('mode-chip').style.display!=='none'){ renderChipForm(); }
+}
+function openModal(html){ $('sheet').innerHTML=html; $('modal').classList.add('show'); }
+function closeModal(){ $('modal').classList.remove('show'); }
+
+/* ===== 起動 ===== */
+async function boot(){
+  loadLocal();
+  $('gameDate').value=new Date().toISOString().slice(0,10);
+  $('chipDate').value=new Date().toISOString().slice(0,10);
+  $('playerCount').value=state.settings.defaultPlayerCount||4;
+  if($('gameRate'))$('gameRate').value=state.settings.yenPerPoint;
+  rebuildSeats(); renderYaku(); updateSyncBadge(); updateMeBadge();
+  const cfg=loadCloudCfg();
+  if(effectiveConfig()&&!cfg.disabled){ if($('roomInput'))$('roomInput').value=cfg.roomId||ROOM_ID; await initCloud(); updateSyncBadge(); }
+  renderAll();
+}
+document.addEventListener('keydown',padKeydown);
+window.addEventListener('DOMContentLoaded',boot);
+</script>
+</body>
+</html>
