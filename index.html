@@ -79,8 +79,8 @@
   .seat input.score.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,162,74,.4);background:#fffdf5;}
   .keypad{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1e2b27;border-radius:16px 16px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.3);transform:translateY(115%);transition:transform .22s ease;max-width:760px;margin:0 auto;}
   .keypad.show{transform:none;}
-  body.pad-open{padding-bottom:420px;}
-  body.pad-open .toast{bottom:auto;top:64px;} /* テンキーの上に通知が重ならないようにする */ /* テンキー表示中は下に余白を足し、下の席までスクロールできるようにする */
+  body.pad-open{padding-bottom:420px;} /* テンキー表示中は下に余白を足し、下の席までスクロールできるようにする */
+  body.pad-open .toast{bottom:auto;top:64px;} /* テンキーの上に通知が重ならないようにする */
   .kp-head{display:flex;align-items:center;gap:10px;padding:2px 4px 10px;}
   .kp-head .pd{flex:1;display:flex;align-items:center;justify-content:space-between;background:#0f1a16;border-radius:10px;padding:8px 12px;color:#fff;min-height:42px;}
   .pd .pd-seat{font-size:12.5px;color:#9fc6b3;font-weight:700;display:flex;align-items:center;gap:6px;}
@@ -1301,7 +1301,7 @@ const NORMALIZE={members:normalizeMember,games:normalizeGame,chips:normalizeChip
 
 /* ===== 保存レイヤ ===== */
 function persistLocal(){ localStorage.setItem(LS_KEY,JSON.stringify(state)); }
-function loadLocal(){ try{ const r=localStorage.getItem(LS_KEY); if(r){ const d=JSON.parse(r); state.members=d.members||[]; state.games=d.games||[]; state.chips=d.chips||[]; state.settings={...DEFAULT_SETTINGS,...(d.settings||{})}; } }catch(e){} }
+function loadLocal(){ try{ const r=localStorage.getItem(LS_KEY); if(r){ const d=JSON.parse(r); state.members=d.members||[]; state.games=d.games||[]; state.chips=d.chips||[]; state.settings=normalizeSettings(d.settings); } }catch(e){} }
 async function upsertMember(m){ const i=state.members.findIndex(x=>x.id===m.id); if(i>=0)state.members[i]=m; else state.members.push(m); if(mode==='cloud')await cloudUpsertMember(m); else persistLocal(); }
 async function removeMember(id){ state.members=state.members.filter(m=>m.id!==id); if(mode==='cloud')await cloudRemoveMember(id); else persistLocal(); }
 async function upsertGame(g){ const i=state.games.findIndex(x=>x.id===g.id); if(i>=0)state.games[i]=g; else state.games.push(g); if(mode==='cloud')await cloudUpsertGame(g); else persistLocal(); }
