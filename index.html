@@ -19,7 +19,7 @@
     // projectId: "...",
     // appId: "..."
   };
-  const ROOM_ID = "main"; // 同じグループは同じ部屋ID。複数グループで分けたい時だけ変更
+  const ROOM_ID = ""; // 部屋キーはここに書かない（公開HTMLに載るため）。アプリの設定→「新しい部屋キーを発行」→「招待リンクをコピー」で共有
 </script>
 
 <style>
@@ -31,6 +31,7 @@
     --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.05);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  button,input,select,textarea,.kp-grid button,.kp-foot button,.kp-x,.chip-bal{touch-action:manipulation;}
   html,body{margin:0;padding:0;}
   body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
     background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;padding-bottom:78px;line-height:1.5;}
@@ -43,6 +44,7 @@
   .sync.cloud .dot{background:#7CFC9A;box-shadow:0 0 6px #7CFC9A;}
   .sync.local .dot{background:#ffd27a;}
   .sync.err .dot{background:#ff7a7a;}
+  .sync.pending .dot{background:#ffb347;box-shadow:0 0 6px #ffb347;}
   main{padding:14px;}
   .tab{display:none;}
   .tab.active{display:block;animation:fade .2s ease;}
@@ -110,6 +112,16 @@
   .rivalry-tbl th,.rivalry-tbl td{border:1px solid var(--line);padding:5px 6px;text-align:center;}
   .rivalry-tbl th{background:#f6f9f8;color:var(--muted);font-weight:600;font-size:11px;}
   .me-row{background:#fff7e6 !important;}
+
+  /* セッション一覧表（半荘×メンバー） */
+  table.sess{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;}
+  table.sess th,table.sess td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:right;white-space:nowrap;}
+  table.sess th{font-size:10px;color:var(--muted);font-weight:600;background:#f6f9f8;text-align:right;}
+  table.sess td.name,table.sess th.name{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600;z-index:1;}
+  table.sess th.name{background:#f6f9f8;}
+  table.sess td.top{background:#fdf3d7;border-radius:4px;}
+  table.sess td.na{color:#c4cfca;text-align:center;}
+  table.sess td.tot{font-weight:800;border-left:2px solid var(--line);}
 
   .calc{margin-top:6px;}
   table.res{width:100%;border-collapse:collapse;font-size:12.5px;}
@@ -227,6 +239,19 @@
   .note{background:#fff7e6;border:1px solid #f0dca8;border-radius:10px;padding:10px 12px;font-size:12px;color:#8a6d1a;margin-bottom:12px;}
   .editing{background:#fff7e6;border:1px solid #f0dca8;color:#8a6d1a;font-size:12px;padding:7px 11px;border-radius:9px;margin-bottom:10px;display:none;align-items:center;justify-content:space-between;}
   .editing.show{display:flex;}
+
+  /* ---- UI磨き込み (v2.5) ---- */
+  table.res,table.board,.gp,.kv .box .val,.chip-item input,.seat input.score,.pd .pd-val{font-variant-numeric:tabular-nums;}
+  table.board tr:nth-child(even) td{background:#fafcfb;}
+  table.board tr.me-row td{background:#fff7e6;}
+  nav.tabbar button{position:relative;min-height:52px;}
+  nav.tabbar button.on::after{content:'';position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--green);}
+  button.btn:active{transform:translateY(1px);}
+  button.ghost:active{background:#e2e8e5;}
+  :focus-visible{outline:2px solid var(--green2);outline-offset:1px;}
+  .daycard .dayd summary::-webkit-details-marker{display:none;}
+  .daycard .dayd summary::before{content:'▸ ';font-size:10px;}
+  .daycard .dayd[open] summary::before{content:'▾ ';}
 </style>
 </head>
 <body>
@@ -372,8 +397,26 @@
     <section id="tab-settings" class="tab">
       <div class="card">
         <h2><span class="ico">⚙️</span>ルール設定</h2>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <div class="k" style="margin-bottom:8px;">基準点プリセット<small>よくある配給原点 / 返し点をワンタップで</small></div>
+          <select id="basePreset" onchange="applyBasePreset(this.value)">
+            <option value="">選ぶ…</option>
+            <option value="25000,30000">25000持ち / 30000返し（オカ+20）</option>
+            <option value="25000,25000">25000持ち / 25000返し（オカなし＝原点返し）</option>
+            <option value="30000,30000">30000持ち / 30000返し</option>
+            <option value="20000,30000">20000持ち / 30000返し（オカ大）</option>
+          </select>
+        </div>
+        <div class="set-row"><div class="k">下2桁(00)を省略入力<small>例: 250→25000点。点数は常に100の倍数</small></div><div class="v" style="flex:0 0 auto;"><input type="checkbox" id="set-omit" style="width:24px;height:24px;accent-color:var(--green);"></div></div>
         <div class="set-row"><div class="k">配給原点<small>各自の持ち点スタート</small></div><div class="v"><input type="number" id="set-start" step="1000"></div></div>
         <div class="set-row"><div class="k">返し点（オカ基準）<small>1着がオカを総取り</small></div><div class="v"><input type="number" id="set-return" step="1000"></div></div>
+        <div class="set-row" style="flex-direction:column;align-items:stretch;">
+          <div class="k" style="margin-bottom:8px;">3人麻雀の基準点<small>3人のときだけ使う配給原点 / 返し点</small></div>
+          <div class="row">
+            <div><label class="fld">配給原点</label><input type="number" id="set-start3" step="1000" placeholder="35000"></div>
+            <div><label class="fld">返し点</label><input type="number" id="set-return3" step="1000" placeholder="40000"></div>
+          </div>
+        </div>
         <div class="set-row" style="flex-direction:column;align-items:stretch;">
           <div class="k" style="margin-bottom:8px;">ウマ（4人）<small>1着 / 2着 / 3着 / 4着</small></div>
           <div style="margin-bottom:8px;">
@@ -399,13 +442,15 @@
         <div class="set-row"><div class="k">飛び賞<small>飛んだ人→飛ばした人（ポイント）</small></div><div class="v"><input type="number" id="set-tobi" step="1"></div></div>
         <div class="set-row"><div class="k">焼き鳥<small>該当者が支払い、他で山分け（ポイント）</small></div><div class="v"><input type="number" id="set-yaki" step="1"></div></div>
         <div class="set-row"><div class="k">レート<small>1,000点＝何円</small></div><div class="v"><input type="number" id="set-yenpt" step="10"></div></div>
+        <div class="set-row"><div class="k">金額の端数丸め<small>ポイント×レートの金額を丸める（差額はトップ調整）</small></div><div class="v"><select id="set-round"><option value="1">なし（1円）</option><option value="10">10円単位</option><option value="100">100円単位</option></select></div></div>
         <div class="set-row"><div class="k">チップ単価<small>チップ1枚＝何円</small></div><div class="v"><input type="number" id="set-yenchip" step="50"></div></div>
         <button class="btn primary" style="margin-top:14px;" onclick="saveSettingsFromForm()">設定を保存</button>
         <details class="help"><summary>計算方法について</summary><div>
           （最終持ち点−返し点）÷1000＝素点。素点＋着順ウマ＋（1着のみオカ）＋飛び賞＋焼き鳥＝最終ポイント（合計±0）。<br>
           飛び：飛んだ人が飛ばした人へ「飛び賞」を渡す。飛んだら終了、点数はマイナスのまま計算。<br>
           焼き鳥：和了が無かった人が「焼き鳥」点を支払い、焼き鳥でない人で山分け。<br>
-          金額＝ポイント×レート。チップは別途「チップ集計」で1日分をまとめて精算（枚数×チップ単価）。<br>
+          金額＝ポイント×レート（端数丸めを設定した場合は丸め、差額はトップが調整）。チップは別途「チップ集計」で1日分をまとめて精算（枚数×チップ単価）。<br>
+          3人麻雀は「3人麻雀の基準点」とウマ（3人）を使って計算します。<br>
           同点は席順（東→南→西→北）が上を上位とします。
         </div></details>
       </div>
@@ -426,7 +471,8 @@
         <p class="sub" style="margin-top:0;">全員で共有するにはFirebase設定が必要です（手順は「セットアップ手順.md」）。</p>
         <label class="fld">Firebase設定（JSON）</label>
         <textarea id="fbConfigInput" placeholder='{ "apiKey":"...", "projectId":"...", "appId":"..." }'></textarea>
-        <div class="row" style="margin-top:8px;"><div><label class="fld">部屋ID（合言葉）</label><input type="text" id="roomInput" placeholder="main"></div></div>
+        <div class="row" style="margin-top:8px;"><div><label class="fld">部屋キー（英数字16文字以上・招待リンクで自動入力）</label><input type="text" id="roomInput" placeholder="招待リンクから開くと自動で入ります" autocomplete="off"></div></div>
+        <div class="btnrow" style="margin-top:8px;"><button class="btn ghost mini" onclick="issueRoomKey()">新しい部屋キーを発行</button><button class="btn ghost mini" onclick="copyInviteLink()">招待リンクをコピー</button></div>
         <div class="btnrow" style="margin-top:10px;">
           <button class="btn primary mini" onclick="connectCloudFromForm()">接続して同期</button>
           <button class="btn ghost mini" onclick="disconnectCloud()">ローカルに戻す</button>
@@ -442,8 +488,9 @@
         <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importJSON(event)">
         <button class="btn ghost mini" style="margin-top:10px;width:100%;" onclick="generateSampleData()">🧪 サンプル投入（動作確認用・約20日/100半荘）</button>
         <button class="btn danger mini" style="margin-top:10px;width:100%;" onclick="clearAll()">全データを消去</button>
+        <div id="trashBox"></div>
       </div>
-      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.0</div>
+      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.7</div>
     </section>
   </main>
 </div>
@@ -484,20 +531,29 @@
 /* ===== 既定設定 ===== */
 const DEFAULT_SETTINGS = {
   defaultPlayerCount:4, startPts:25000, returnPts:30000,
+  startPts3:35000, returnPts3:40000,
   uma4:[20,10,-10,-20], uma3:[15,0,-15],
   tobiBonus:10, yakitoriPenalty:30,
-  yenPerPoint:50, yenPerChip:100
+  yenPerPoint:50, yenPerChip:100,
+  moneyRound:1,
+  omitScoreZeros:true
 };
 const WINDS=['東','南','西','北'], WIND_CLASS=['w-e','w-s','w-w','w-n'];
 
 let state={members:[],games:[],chips:[],settings:{...DEFAULT_SETTINGS}};
-let mode='local', cloudErr='', period='all', editingGameId=null, editingChipId=null, inputMode='game';
+let mode='local', cloudErr='', period='all', editingGameId=null, editingChipId=null, inputMode='game', editingRules=null, editingChipRate=null;
 let tobiSel={}; let charts={}; let manualEntered=[]; let derivedIdx=null;
 const LS_KEY='mahjong_state_v1', LS_CLOUD='mahjong_cloud_cfg';
 
 /* ===== 計算エンジン（scoring.js v2 と同一・Nodeで検証済み） ===== */
 function round1(x){ return Math.round(x*10)/10; }
-function engineSettings(n,tobi,rate){ return {startPts:state.settings.startPts,returnPts:state.settings.returnPts,uma:(n===3?state.settings.uma3:state.settings.uma4),yenPerPoint:(rate!=null?rate:state.settings.yenPerPoint),tobiBonus:state.settings.tobiBonus,yakitoriPenalty:state.settings.yakitoriPenalty,tobi:tobi||[]}; }
+/* ルールのスナップショット：保存時の計算条件を半荘に記録し、編集時はその条件で再計算する（設定変更が過去に波及しない） */
+function currentRules(n){ const st=state.settings; return {n:n, startPts:(n===3&&st.startPts3)?st.startPts3:st.startPts, returnPts:(n===3&&st.returnPts3)?st.returnPts3:st.returnPts, uma:(n===3?st.uma3:st.uma4).slice(), tobiBonus:st.tobiBonus, yakitoriPenalty:st.yakitoriPenalty, moneyRound:st.moneyRound||1}; }
+function rulesFor(n){ return (editingRules&&editingRules.n===n)?editingRules:currentRules(n); }
+function startFor(n){ return rulesFor(n).startPts; }
+function returnFor(n){ return rulesFor(n).returnPts; }
+function engineSettings(n,tobi,rate){ const r=rulesFor(n); return {startPts:r.startPts,returnPts:r.returnPts,uma:r.uma,yenPerPoint:(rate!=null?rate:state.settings.yenPerPoint),tobiBonus:r.tobiBonus,yakitoriPenalty:r.yakitoriPenalty,moneyRound:r.moneyRound||1,tobi:tobi||[]}; }
+function chipRate(){ return editingChipRate!=null?editingChipRate:state.settings.yenPerChip; }
 function currentRate(){ const el=$('gameRate'); const v=el?parseFloat(el.value):NaN; return isNaN(v)?state.settings.yenPerPoint:v; }
 let yakuList=[]; let chipForce=null, chipDerived=null, chipParticipants=[];
 function computeSettlement(players, s){
@@ -523,11 +579,12 @@ function computeSettlement(players, s){
     yakiA[recv[0]]=round1(total-dist);
   }
   const finalPts=players.map((_,i)=>round1(base[i]+umaA[i]+okaA[i]+tobiA[i]+yakiA[i]));
-  let money=finalPts.map(v=>Math.round(v*s.yenPerPoint));
+  const unit=s.moneyRound||1;
+  let money=finalPts.map(v=>Math.round(v*s.yenPerPoint/unit)*unit);
   money[topIdx]+=(0-money.reduce((a,b)=>a+b,0));
   return players.map((p,i)=>({rank:rankOf[i],base:round1(base[i]),uma:umaA[i],oka:okaA[i],tobi:round1(tobiA[i]),yaki:round1(yakiA[i]),finalPts:finalPts[i],money:money[i]}));
 }
-function validateScoreSum(players){ const sum=players.reduce((a,p)=>a+(Number(p.finalScore)||0),0); const expected=state.settings.startPts*players.length; return {ok:sum===expected,sum,expected,diff:sum-expected}; }
+function validateScoreSum(players){ const sum=players.reduce((a,p)=>a+(Number(p.finalScore)||0),0); const expected=startFor(players.length)*players.length; return {ok:sum===expected,sum,expected,diff:sum-expected}; }
 
 /* ===== ヘルパ ===== */
 const $=id=>document.getElementById(id);
@@ -601,15 +658,17 @@ function readSeats(){
 function setSeatScore(i,str){ const el=$('seat-s-'+i); if(!el)return; el.value=str; manualEntered[i]=(str!==''&&str!=='-'); deriveAndRecalc(); }
 /* ===== 専用テンキー ===== */
 let padIdx=null, padBuf='';
-function openPad(i){ if(i===derivedIdx){ toast('ここは自動計算の席です'); return; } padIdx=i; padBuf=($('seat-s-'+i).value||''); $('keypad').classList.add('show'); highlightSeat(); updatePadDisplay(); }
+function omitOn(){ return state.settings.omitScoreZeros!==false; }
+function padToScore(buf){ if(!omitOn())return buf; if(buf===''||buf==='-')return buf; return String(parseInt(buf,10)*100); }
+function openPad(i){ if(i===derivedIdx){ toast('ここは自動計算の席です'); return; } padIdx=i; const cur=$('seat-s-'+i).value||''; padBuf=(omitOn()&&cur!==''&&!isNaN(parseInt(cur,10)))?String(Math.trunc(parseInt(cur,10)/100)):cur; $('keypad').classList.add('show'); highlightSeat(); updatePadDisplay(); }
 function closePad(){ padIdx=null; $('keypad').classList.remove('show'); highlightSeat(); }
 function highlightSeat(){ const n=parseInt($('playerCount').value,10); for(let i=0;i<n;i++){ const el=$('seat-s-'+i); if(el) el.classList.toggle('active', i===padIdx); } }
-function updatePadDisplay(){ const d=$('padDisplay'); if(!d||padIdx==null)return; const me=$('seat-m-'+padIdx); const mid=me?me.value:''; const nm=mid?memberName(mid):WINDS[padIdx]+'家'; const shown=(padBuf===''||padBuf==='-')?'<span style="color:#7d9a8c">0</span>':escapeHtml(padBuf); d.innerHTML=`<span class="pd-seat"><span class="pd-w ${WIND_CLASS[padIdx]}">${WINDS[padIdx]}</span> ${escapeHtml(nm)}</span><span class="pd-val">${shown}</span>`; }
+function updatePadDisplay(){ const d=$('padDisplay'); if(!d||padIdx==null)return; const me=$('seat-m-'+padIdx); const mid=me?me.value:''; const nm=mid?memberName(mid):WINDS[padIdx]+'家'; const shown=(padBuf===''||padBuf==='-')?'<span style="color:#7d9a8c">0</span>':escapeHtml(padBuf); const full=(omitOn()&&padBuf!==''&&padBuf!=='-'&&!isNaN(parseInt(padBuf,10)))?(parseInt(padBuf,10)*100):null; d.innerHTML=`<span class="pd-seat"><span class="pd-w ${WIND_CLASS[padIdx]}">${WINDS[padIdx]}</span> ${escapeHtml(nm)}</span><span class="pd-val">${shown}${full!=null?' <span style="font-size:13px;color:#9fc6b3;font-weight:600;">= '+full.toLocaleString()+'点</span>':''}</span>`; }
 function padKey(ch){ if(padIdx==null)return; if(ch==='00'){ if(padBuf===''||padBuf==='-'||padBuf==='0')return; padBuf+='00'; } else if(padBuf==='0'){ padBuf=ch; } else if(padBuf==='-0'){ padBuf='-'+ch; } else { padBuf+=ch; } commitPad(); }
 function padBack(){ if(padIdx==null)return; padBuf=padBuf.slice(0,-1); commitPad(); }
 function padClear(){ if(padIdx==null)return; padBuf=''; commitPad(); }
 function padSign(){ if(padIdx==null)return; padBuf=padBuf.startsWith('-')?padBuf.slice(1):('-'+padBuf); commitPad(); }
-function commitPad(){ setSeatScore(padIdx,padBuf); updatePadDisplay(); }
+function commitPad(){ setSeatScore(padIdx,padToScore(padBuf)); updatePadDisplay(); }
 function padNext(){ if(padIdx==null)return; const n=parseInt($('playerCount').value,10); for(let k=1;k<=n;k++){ const j=(padIdx+k)%n; if(j!==derivedIdx){ openPad(j); return; } } closePad(); }
 function padKeydown(e){ if(padIdx==null)return; if(e.key>='0'&&e.key<='9'){ padKey(e.key); e.preventDefault(); } else if(e.key==='Backspace'){ padBack(); e.preventDefault(); } else if(e.key==='-'){ padSign(); e.preventDefault(); } else if(e.key==='Enter'){ padNext(); e.preventDefault(); } else if(e.key==='Escape'){ closePad(); } }
 function deriveAndRecalc(){
@@ -621,7 +680,7 @@ function deriveAndRecalc(){
   if(derivedIdx!=null && derivedIdx!==nd){ const el=$('seat-s-'+derivedIdx); if(el){ el.classList.remove('derived'); el.removeAttribute('title'); if(!manualEntered[derivedIdx]) el.value=''; } }
   derivedIdx=nd;
   if(derivedIdx!=null){
-    const total=state.settings.startPts*n;
+    const total=startFor(n)*n;
     const sum=filled.reduce((a,i)=>a+(parseInt($('seat-s-'+i).value,10)||0),0);
     const el=$('seat-s-'+derivedIdx); if(el){ el.value=String(total-sum); el.classList.add('derived'); el.title='自動計算（残り全員の合計から算出）'; manualEntered[derivedIdx]=false; }
   }
@@ -702,11 +761,11 @@ async function saveGame(){
     date:$('gameDate').value||new Date().toISOString().slice(0,10),
     playerCount:seats.length,
     createdAt:editingGameId?(state.games.find(g=>g.id===editingGameId)?.createdAt||Date.now()):Date.now(),
-    tobi:tobi, yenPerPoint:currentRate(), recordedBy:(whoAmI()||null),
+    tobi:tobi, yenPerPoint:currentRate(), rules:rulesFor(seats.length), recordedBy:(whoAmI()||null),
     yakuman:yakuList.filter(y=>seats.some(s=>s.memberId===y.memberId)).map(y=>({memberId:y.memberId,level:y.level})),
     results:seats.map((x,i)=>({memberId:x.memberId,name:memberName(x.memberId),finalScore:x.finalScore,yakitori:!!x.yakitori,rank:res[i].rank,uma:res[i].uma,oka:res[i].oka,tobi:res[i].tobi,yaki:res[i].yaki,finalPts:res[i].finalPts,money:res[i].money})) };
   await upsertGame(game);
-  const wasEdit=!!editingGameId; editingGameId=null; $('editingBar').classList.remove('show');
+  const wasEdit=!!editingGameId; editingGameId=null; editingRules=null; $('editingBar').classList.remove('show');
   resetGameForm();
   toast(wasEdit?'対局を更新しました':'保存しました 🀄');
   showTab('dash');
@@ -719,7 +778,9 @@ function resetGameForm(){
 function loadGameToInput(id){
   const g=state.games.find(x=>x.id===id); if(!g)return;
   if(!requirePin())return;
-  setInputMode('game'); editingGameId=id; editingChipId=null;
+  setInputMode('game'); editingGameId=id; editingChipId=null; editingChipRate=null;
+  editingRules=g.rules?JSON.parse(JSON.stringify(g.rules)):null;
+  if(!g.rules) toast('この対局は旧形式のため、現在のルール設定で再計算されます');
   $('gameDate').value=g.date; $('playerCount').value=g.playerCount; rebuildSeats();
   g.results.forEach((r,i)=>{ if($('seat-m-'+i)){ $('seat-m-'+i).value=r.memberId; const s=$('seat-s-'+i); s.value=String(r.finalScore); s.classList.remove('derived'); $('seat-y-'+i).checked=!!r.yakitori; } });
   manualEntered=g.results.map(()=>true); derivedIdx=null;
@@ -728,7 +789,7 @@ function loadGameToInput(id){
   if($('gameRate'))$('gameRate').value=(g.yenPerPoint!=null?g.yenPerPoint:state.settings.yenPerPoint);
   $('editingBar').classList.add('show'); recalc(); showTab('input');
 }
-function cancelEdit(){ editingGameId=null; editingChipId=null; $('editingBar').classList.remove('show'); resetGameForm(); resetChipForm(); }
+function cancelEdit(){ editingGameId=null; editingChipId=null; editingRules=null; editingChipRate=null; $('editingBar').classList.remove('show'); resetGameForm(); resetChipForm(); }
 
 /* ===== チップ集計 ===== */
 function chipMembers(){ return chipParticipants.map(id=>state.members.find(m=>m.id===id)).filter(Boolean); }
@@ -760,7 +821,7 @@ function recalcChips(){
     if(m.id===derived){ e.value=String(-sumOthers); e.readOnly=true; e.classList.add('derived'); }
     else { e.readOnly=false; e.classList.remove('derived'); }
     const b=$('chip-b-'+m.id); if(b)b.classList.toggle('on',m.id===derived);
-    const v=e.value===''?0:parseInt(e.value,10)||0; if(e.value!=='')any=true; sum+=v; $('chip-y-'+m.id).textContent=fmtSignYen(v*state.settings.yenPerChip); });
+    const v=e.value===''?0:parseInt(e.value,10)||0; if(e.value!=='')any=true; sum+=v; $('chip-y-'+m.id).textContent=fmtSignYen(v*chipRate()); });
   $('chipChecks').innerHTML=`<span class="badge ${sum===0?'ok':'ng'}">チップ合計 ${sum>0?'+':''}${sum} ${sum===0?'✓':'≠0'}</span>${derived?'<span class="sub" style="margin-left:6px;">'+escapeHtml(memberName(derived))+'を残り自動で計算中</span>':''}`;
   $('saveChipBtn').disabled=!any;
   $('saveChipBtn').textContent=editingChipId?'チップを更新':'チップを保存';
@@ -768,14 +829,14 @@ function recalcChips(){
 async function saveChips(){
   const act=chipMembers();
   const entries=[];
-  act.forEach(m=>{ const el=$('chip-m-'+m.id); if(el&&el.value!==''){ const c=parseInt(el.value,10)||0; entries.push({memberId:m.id,name:m.name,chips:c,money:Math.round(c*state.settings.yenPerChip)}); } });
+  act.forEach(m=>{ const el=$('chip-m-'+m.id); if(el&&el.value!==''){ const c=parseInt(el.value,10)||0; entries.push({memberId:m.id,name:m.name,chips:c,money:Math.round(c*chipRate())}); } });
   if(entries.length===0){ toast('チップ枚数を入力してください'); return; }
   const sum=entries.reduce((a,e)=>a+e.chips,0);
   if(sum!==0 && !confirm(`チップ合計が ${sum} で0ではありません。保存しますか？`)) return;
   const rec={ id:editingChipId||uid(), type:'chip', date:$('chipDate').value||new Date().toISOString().slice(0,10),
-    createdAt:editingChipId?(state.chips.find(c=>c.id===editingChipId)?.createdAt||Date.now()):Date.now(), entries };
+    createdAt:editingChipId?(state.chips.find(c=>c.id===editingChipId)?.createdAt||Date.now()):Date.now(), yenPerChip:chipRate(), entries };
   await upsertChip(rec);
-  const wasEdit=!!editingChipId; editingChipId=null; $('editingBar').classList.remove('show');
+  const wasEdit=!!editingChipId; editingChipId=null; editingChipRate=null; $('editingBar').classList.remove('show');
   resetChipForm();
   toast(wasEdit?'チップを更新しました':'チップを保存しました 🅒');
   showTab('dash');
@@ -784,7 +845,9 @@ function resetChipForm(){ chipForce=null; chipDerived=null; chipMembers().forEac
 function loadChipToInput(id){
   const rec=state.chips.find(c=>c.id===id); if(!rec)return;
   if(!requirePin())return;
-  setInputMode('chip'); editingChipId=id; editingGameId=null; chipForce=null;
+  setInputMode('chip'); editingChipId=id; editingGameId=null; editingRules=null; chipForce=null;
+  editingChipRate=(rec.yenPerChip!=null)?rec.yenPerChip:null;
+  if(rec.yenPerChip==null) toast('このチップ記録は旧形式のため、現在のチップ単価で再計算されます');
   $('chipDate').value=rec.date; chipParticipants=rec.entries.map(e=>e.memberId); renderChipForm();
   rec.entries.forEach(e=>{ const el=$('chip-m-'+e.memberId); if(el)el.value=e.chips; });
   recalcChips(); $('editingBar').classList.add('show'); showTab('input');
@@ -936,7 +999,7 @@ function renderAnalysis(){
     h+='</div>'; }
   const dc=dailyChampions(G,C);
   if(dc.length){ h+='<div class="card"><h2><span class="ico">📅</span>日別 優勝者</h2>';
-    [...dc].reverse().forEach(d=>{ h+=`<div class="award"><div class="ic" style="background:#e6f5ec;color:#1d7a4d;">★</div><div style="flex:1;"><b>${d.date}</b>　${d.winnerId?escapeHtml(memberName(d.winnerId)):'-'} <span class="${clsPN(d.money)}">${fmtSignYen(d.money)}</span></div></div>`; });
+    [...dc].reverse().forEach(d=>{ h+=`<div class="award"><div class="ic" style="background:#e6f5ec;color:#1d7a4d;">★</div><div style="flex:1;"><b>${fmtDateJp(d.date)}</b>　${d.winnerId?escapeHtml(memberName(d.winnerId)):'-'} <span class="${clsPN(d.money)}">${fmtSignYen(d.money)}</span></div></div>`; });
     h+='</div>'; }
   const rv=rivalry(G);
   const involved=state.members.filter(m=>rv[m.id]||Object.values(rv).some(o=>o[m.id])).map(m=>m.id);
@@ -959,6 +1022,18 @@ function settleTransfers(net){
   while(i<L.length&&j<W.length){ const amt=Math.min(L[i].a,W[j].a); if(amt>0)tr.push({from:L[i].id,to:W[j].id,amt}); L[i].a-=amt; W[j].a-=amt; if(L[i].a<=0)i++; if(W[j].a<=0)j++; }
   return tr;
 }
+function fmtDateJp(d){ const dt=new Date(d+'T00:00:00'); if(isNaN(dt.getTime()))return d; return d+'（'+'日月火水木金土'[dt.getDay()]+'）'; }
+function sessionGridHtml(dg){
+  if(!dg.length) return '';
+  const ids=[]; dg.forEach(g=>g.results.forEach(r=>{ if(ids.indexOf(r.memberId)<0)ids.push(r.memberId); }));
+  let h='<div class="scroll-x"><table class="sess"><tr><th class="name">名前</th>'+dg.map((_,i)=>`<th>${i+1}</th>`).join('')+'<th>計</th></tr>';
+  ids.forEach(id=>{
+    let tot=0;
+    const cells=dg.map(g=>{ const r=g.results.find(x=>x.memberId===id); if(!r)return '<td class="na">·</td>'; tot+=r.finalPts; return `<td class="${clsPN(r.finalPts)}${r.rank===1?' top':''}">${fmtPts(r.finalPts)}</td>`; }).join('');
+    h+=`<tr><td class="name">${escapeHtml(memberName(id))}</td>${cells}<td class="tot ${clsPN(round1(tot))}">${fmtPts(round1(tot))}</td></tr>`;
+  });
+  return h+'</table></div><div class="sub" style="margin-top:5px;">数字＝各半荘の最終ポイント（金色＝トップ）・「計」はその日のポイント合計</div>';
+}
 function gameCardHtml(it){
   const ranked=[...it.results].sort((a,b)=>a.rank-b.rank);
   const yk=(it.yakuman||[]).map(y=>y.memberId);
@@ -976,7 +1051,7 @@ function renderHistory(){
   if(state.games.length===0 && state.chips.length===0){ list.innerHTML='<div class="empty"><div class="big">📜</div>まだ記録がありません</div>'; return; }
   const dates=[...new Set([...state.games.map(g=>g.date),...state.chips.map(c=>c.date)])].sort().reverse();
   const dm=dayMoney(state.games,state.chips);
-  list.innerHTML=dates.map(date=>{
+  list.innerHTML=dates.map((date,di)=>{
     const dg=state.games.filter(g=>g.date===date).sort((a,b)=>a.createdAt-b.createdAt);
     const dc=state.chips.filter(c=>c.date===date);
     const net=dm[date]||{};
@@ -985,9 +1060,11 @@ function renderHistory(){
     const totalsHtml=totals.map(t=>`<div class="dt"><span class="dtn">${escapeHtml(memberName(t.id))}${t.id===whoAmI()?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</span><span class="${clsPN(t.net)}" style="font-weight:700;">${fmtSignYen(t.net)}</span></div>`).join('');
     const trHtml=tr.length?tr.map(x=>`<div class="pay">${escapeHtml(memberName(x.from))} <span class="ar">→</span> ${escapeHtml(memberName(x.to))} <b>¥${x.amt.toLocaleString('ja-JP')}</b></div>`).join(''):'<div class="sub">精算なし（収支ゼロ）</div>';
     const details=dg.map(gameCardHtml).join('')+dc.map(chipCardHtml).join('');
+    const gridHtml=dg.length?`<details class="dayd"${di===0?' open':''}><summary>📋 スコア一覧表（半荘×メンバー）</summary><div style="margin-top:8px;">${sessionGridHtml(dg)}</div></details>`:'';
     return `<div class="daycard">
-      <div class="dayhead"><span class="date">📅 ${date}</span><span class="pill">${dg.length}半荘${dc.length?' ＋チップ':''}</span></div>
+      <div class="dayhead"><span class="date">📅 ${fmtDateJp(date)}</span><span class="pill">${dg.length}半荘${dc.length?' ＋チップ':''}</span></div>
       <div class="daygrid">${totalsHtml}</div>
+      ${gridHtml}
       <div class="settle"><div class="sttl">💴 当日の精算（誰が誰に払う）</div>${trHtml}</div>
       <details class="dayd"><summary>半荘の明細を見る（${dg.length}）</summary><div style="margin-top:8px;">${details}</div></details>
     </div>`;
@@ -1011,10 +1088,14 @@ async function deleteMember(id){ const used=state.games.some(g=>g.results.some(r
 function fillSettingsForm(){
   const s=state.settings;
   $('set-start').value=s.startPts; $('set-return').value=s.returnPts;
+  if($('set-start3'))$('set-start3').value=s.startPts3||'';
+  if($('set-return3'))$('set-return3').value=s.returnPts3||'';
   $('set-tobi').value=s.tobiBonus; $('set-yaki').value=s.yakitoriPenalty;
   $('set-yenpt').value=s.yenPerPoint; $('set-yenchip').value=s.yenPerChip;
+  if($('set-round'))$('set-round').value=String(s.moneyRound||1);
+  if($('set-omit'))$('set-omit').checked=(s.omitScoreZeros!==false);
   s.uma4.forEach((v,i)=>$('uma4-'+i).value=v); s.uma3.forEach((v,i)=>$('uma3-'+i).value=v);
-  $('roomInput').value=loadCloudCfg().roomId||ROOM_ID;
+  $('roomInput').value=loadCloudCfg().roomId||ROOM_ID||'';
   if($('profMember')){ $('profMember').innerHTML='<option value="">（未設定）</option>'+sortedActiveMembers().map(m=>`<option value="${m.id}" ${m.id===profile.memberId?'selected':''}>${escapeHtml(m.name)}</option>`).join(''); $('profPin').value=profile.pin||''; }
   const cs=$('cloudStatus');
   if(mode==='cloud'){ cs.style.display='block'; cs.style.background='#e6f5ec'; cs.style.borderColor='#bfe3cd'; cs.style.color='#1d7a4d'; cs.textContent='☁️ クラウド同期中（部屋: '+currentRoom()+'）'; }
@@ -1022,14 +1103,19 @@ function fillSettingsForm(){
   else cs.style.display='none';
 }
 function applyUmaPreset(n){ const v=$('umaPreset'+n).value; if(!v)return; v.split(',').forEach((x,i)=>$('uma'+n+'-'+i).value=x); }
+function applyBasePreset(v){ if(!v)return; const p=v.split(','); $('set-start').value=p[0]; $('set-return').value=p[1]; }
 async function saveSettingsFromForm(){
   const s={...state.settings};
   s.startPts=parseInt($('set-start').value,10)||25000;
   s.returnPts=parseInt($('set-return').value,10)||s.startPts;
+  s.startPts3=$('set-start3')?(parseInt($('set-start3').value,10)||0):s.startPts3;
+  s.returnPts3=$('set-return3')?(parseInt($('set-return3').value,10)||s.startPts3||0):s.returnPts3;
   s.tobiBonus=parseFloat($('set-tobi').value)||0;
   s.yakitoriPenalty=parseFloat($('set-yaki').value)||0;
   s.yenPerPoint=parseFloat($('set-yenpt').value)||0;
   s.yenPerChip=parseFloat($('set-yenchip').value)||0;
+  s.moneyRound=$('set-round')?(parseInt($('set-round').value,10)||1):1;
+  s.omitScoreZeros=$('set-omit')?$('set-omit').checked:true;
   s.uma4=[0,1,2,3].map(i=>parseFloat($('uma4-'+i).value)||0);
   s.uma3=[0,1,2].map(i=>parseFloat($('uma3-'+i).value)||0);
   await saveSettings(s); toast('設定を保存しました'); recalc();
@@ -1057,6 +1143,7 @@ function importJSON(ev){
   rd.readAsText(f);
 }
 async function generateSampleData(){
+  if(mode==='cloud'){ toast('サンプル投入はローカルモード専用です（共有データを汚さないため）'); return; }
   if(!confirm('動作確認用のサンプル（約20日・約100半荘＋チップ、飛び/焼き鳥/役満入り）を追加します。\nよろしいですか？ あとで「全データを消去」で消せます。')) return;
   const names=['アキラ','ボブ','カズ','ダイ','エリ','フウ','ゲン','ハル'];
   for(const nm of names){ if(!state.members.some(m=>m.name===nm)){ const m={id:uid(),name:nm,active:true}; state.members.push(m); if(mode==='cloud')await cloudUpsertMember(m); } }
@@ -1077,19 +1164,24 @@ async function generateSampleData(){
       if(bi>=0){ let tp=0; players.forEach((p,i)=>{ if(p.finalScore>players[tp].finalScore)tp=i; }); if(tp!==bi)tobi=[{busted:bi,buster:tp}]; }
       const yk=[]; if(Math.random()<0.12)yk.push({memberId:seats[rnd(0,3)],level:yakus[rnd(0,yakus.length-1)]});
       const res=computeSettlement(players, engineSettings(4,tobi,rate));
-      ng.push({ id:uid(),type:'game',date,playerCount:4,createdAt:t++,tobi,yenPerPoint:rate,recordedBy:seats[0],yakuman:yk,
+      ng.push({ id:uid(),type:'game',date,playerCount:4,createdAt:t++,tobi,yenPerPoint:rate,rules:currentRules(4),recordedBy:seats[0],yakuman:yk,
         results:seats.map((id,i)=>({memberId:id,name:memberName(id),finalScore:players[i].finalScore,yakitori:players[i].yakitori,rank:res[i].rank,uma:res[i].uma,oka:res[i].oka,tobi:res[i].tobi,yaki:res[i].yaki,finalPts:res[i].finalPts,money:res[i].money})) });
     }
     const cp=pick(ids,4); const ch=[0,0,0,0]; for(let i=0;i<3;i++){ const c=rnd(-3,3); ch[i]+=c; ch[3]-=c; }
-    nc.push({ id:uid(),type:'chip',date,createdAt:t++, entries:cp.map((id,i)=>({memberId:id,name:memberName(id),chips:ch[i],money:Math.round(ch[i]*state.settings.yenPerChip)})) });
+    nc.push({ id:uid(),type:'chip',date,createdAt:t++, yenPerChip:state.settings.yenPerChip, entries:cp.map((id,i)=>({memberId:id,name:memberName(id),chips:ch[i],money:Math.round(ch[i]*state.settings.yenPerChip)})) });
   }
   if(mode==='cloud'){ toast('クラウドへ書き込み中…'); for(const g of ng)await cloudUpsertGame(g); for(const c of nc)await cloudUpsertChip(c); }
   else { state.games.push(...ng); state.chips.push(...nc); persistLocal(); }
   renderAll(); toast(ng.length+'半荘のサンプルを追加しました'); showTab('dash');
 }
 async function clearAll(){
+  if(mode==='cloud'){
+    if(!requirePin())return;
+    if(!confirm('共有中の全データを「削除済み」に移します（削除済みデータから復元できます）。よろしいですか？'))return;
+    state.games.forEach(g=>cloudRemoveGame(g.id)); state.chips.forEach(c=>cloudRemoveChip(c.id)); state.members.forEach(m=>cloudRemoveMember(m.id));
+    toast('削除済みに移しました'); return;
+  }
   if(!confirm('全データを消去します。元に戻せません。よろしいですか？'))return;
-  if(mode==='cloud'){ for(const g of [...state.games])await cloudRemoveGame(g.id); for(const c of [...state.chips])await cloudRemoveChip(c.id); for(const m of [...state.members])await cloudRemoveMember(m.id); }
   state={members:[],games:[],chips:[],settings:{...DEFAULT_SETTINGS}};
   if(mode==='local')persistLocal();
   renderAll(); toast('消去しました');
@@ -1107,48 +1199,117 @@ async function removeChip(id){ state.chips=state.chips.filter(c=>c.id!==id); if(
 async function saveSettings(s){ state.settings=s; if(mode==='cloud')await cloudSaveSettings(s); else persistLocal(); }
 
 /* ===== クラウド ===== */
-let fbApp=null,fbDb=null,fbAuth=null,fbUnsub=[];
+let fbApp=null,fbDb=null,fbAuth=null,fbUnsub=[],fbPersist=null;
+let pendingByCol={members:0,games:0,chips:0,room:0}, fromCacheAny=false;
+let trash={members:[],games:[],chips:[]};
 function loadCloudCfg(){ try{ return JSON.parse(localStorage.getItem(LS_CLOUD)||'{}'); }catch(e){ return {}; } }
 function saveCloudCfg(cfg){ localStorage.setItem(LS_CLOUD,JSON.stringify(cfg)); }
-function currentRoom(){ return loadCloudCfg().roomId||ROOM_ID; }
+function currentRoom(){ return loadCloudCfg().roomId||ROOM_ID||''; }
+/* 部屋キー＝共有データへの合言葉。セキュリティルールと同じ条件（英数字_-で16〜64文字） */
+function validRoom(r){ return typeof r==='string'&&/^[A-Za-z0-9_-]{16,64}$/.test(r); }
+function newRoomKey(){ const cs='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a=new Uint8Array(20); crypto.getRandomValues(a); return Array.from(a,x=>cs[x%cs.length]).join(''); }
 function effectiveConfig(){ if(FIREBASE_CONFIG&&FIREBASE_CONFIG.projectId)return FIREBASE_CONFIG; const c=loadCloudCfg(); if(c.config&&c.config.projectId)return c.config; return null; }
 function roomRef(){ return fbDb.collection('rooms').doc(currentRoom()); }
+function pendingCount(){ return Object.values(pendingByCol).reduce((a,b)=>a+b,0); }
 async function initCloud(){
   const cfg=effectiveConfig(); if(!cfg){ mode='local'; return false; }
+  if(!validRoom(currentRoom())){ cloudErr='部屋キー未設定（招待リンクから開いてください）'; mode='local'; updateSyncBadge(); return false; }
   if(typeof firebase==='undefined'){ cloudErr='ライブラリ読込失敗（オフライン？）'; mode='local'; return false; }
   try{
     fbApp=firebase.apps.length?firebase.app():firebase.initializeApp(cfg);
     fbAuth=firebase.auth(); fbDb=firebase.firestore();
-    await fbAuth.signInAnonymously();
-    await new Promise((res,rej)=>{ const t=setTimeout(()=>rej(new Error('認証タイムアウト')),12000); fbAuth.onAuthStateChanged(u=>{ if(u){ clearTimeout(t); res(); } }); });
+    /* オフライン永続化：未送信の書き込みを端末(IndexedDB)に保持し、リロードしても消えない */
+    if(fbPersist===null){ try{ await fbDb.enablePersistence({synchronizeTabs:true}); fbPersist=true; }catch(e){ fbPersist=false; console.warn('persistence unavailable',e&&e.code); } }
+    /* 以前のログイン状態が端末に残っていれば再利用（電波が無くても起動できる） */
+    const u=await new Promise(res=>{ const un=fbAuth.onAuthStateChanged(x=>{ un(); res(x); }); });
+    if(!u) await fbAuth.signInAnonymously();
     subscribeCloud(); mode='cloud'; cloudErr=''; updateSyncBadge(); return true;
   }catch(e){ cloudErr=(e&&e.message)||String(e); mode='local'; updateSyncBadge(); return false; }
 }
+function onSyncError(err){ cloudErr=(err&&(err.code||err.message))||String(err); updateSyncBadge(); toast('同期エラー: '+cloudErr); }
+function colSnap(col){
+  return roomRef().collection(col).onSnapshot({includeMetadataChanges:true}, s=>{
+    const live=[],del=[]; s.docs.forEach(d=>{ const v=d.data(); (v.deleted?del:live).push(v); });
+    pendingByCol[col]=s.docs.filter(d=>d.metadata.hasPendingWrites).length;
+    fromCacheAny=s.metadata.fromCache;
+    const changed=s.docChanges().length>0;
+    state[col]=live; trash[col]=del;
+    if(changed){ renderAll(); renderTrash(); }
+    updateSyncBadge();
+  }, onSyncError);
+}
 function subscribeCloud(){
   fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
-  fbUnsub.push(roomRef().collection('members').onSnapshot(s=>{ state.members=s.docs.map(d=>d.data()); renderAll(); }));
-  fbUnsub.push(roomRef().collection('games').onSnapshot(s=>{ state.games=s.docs.map(d=>d.data()); renderAll(); }));
-  fbUnsub.push(roomRef().collection('chips').onSnapshot(s=>{ state.chips=s.docs.map(d=>d.data()); renderAll(); }));
-  fbUnsub.push(roomRef().onSnapshot(d=>{ if(d.exists&&d.data().settings){ state.settings={...DEFAULT_SETTINGS,...d.data().settings}; renderAll(); } }));
+  pendingByCol={members:0,games:0,chips:0,room:0};
+  fbUnsub.push(colSnap('members')); fbUnsub.push(colSnap('games')); fbUnsub.push(colSnap('chips'));
+  fbUnsub.push(roomRef().onSnapshot({includeMetadataChanges:true}, d=>{ pendingByCol.room=d.metadata.hasPendingWrites?1:0; if(d.exists&&d.data().settings){ state.settings={...DEFAULT_SETTINGS,...d.data().settings}; renderAll(); } updateSyncBadge(); }, onSyncError));
 }
-async function cloudUpsertMember(m){ await roomRef().collection('members').doc(m.id).set(m); }
-async function cloudRemoveMember(id){ await roomRef().collection('members').doc(id).delete(); }
-async function cloudUpsertGame(g){ await roomRef().collection('games').doc(g.id).set(g); }
-async function cloudRemoveGame(id){ await roomRef().collection('games').doc(id).delete(); }
-async function cloudUpsertChip(c){ await roomRef().collection('chips').doc(c.id).set(c); }
-async function cloudRemoveChip(id){ await roomRef().collection('chips').doc(id).delete(); }
-async function cloudSaveSettings(s){ await roomRef().set({settings:s},{merge:true}); }
+/* 書き込みはサーバー応答を待たない（電波が無いとawaitが返らず画面が固まるため）。端末に即反映し、送信は裏で行う */
+function cloudWrite(p){ p.catch(onSyncError); }
+function softDel(){ return {deleted:true,deletedAt:Date.now(),deletedBy:(whoAmI()||null)}; }
+async function cloudUpsertMember(m){ cloudWrite(roomRef().collection('members').doc(m.id).set(m)); }
+async function cloudRemoveMember(id){ cloudWrite(roomRef().collection('members').doc(id).set(softDel(),{merge:true})); }
+async function cloudUpsertGame(g){ cloudWrite(roomRef().collection('games').doc(g.id).set(g)); }
+async function cloudRemoveGame(id){ cloudWrite(roomRef().collection('games').doc(id).set(softDel(),{merge:true})); }
+async function cloudUpsertChip(c){ cloudWrite(roomRef().collection('chips').doc(c.id).set(c)); }
+async function cloudRemoveChip(id){ cloudWrite(roomRef().collection('chips').doc(id).set(softDel(),{merge:true})); }
+async function cloudSaveSettings(s){ cloudWrite(roomRef().set({settings:s},{merge:true})); }
+function restoreItem(col,id){ if(mode!=='cloud'||['members','games','chips'].indexOf(col)<0)return; if(!requirePin())return; cloudWrite(roomRef().collection(col).doc(id).set({deleted:false},{merge:true})); toast('復元しました'); }
+function renderTrash(){
+  const el=$('trashBox'); if(!el)return;
+  if(mode!=='cloud'){ el.innerHTML=''; return; }
+  const items=[
+    ...trash.games.map(g=>({col:'games',id:g.id,at:g.deletedAt,label:g.date+' 半荘（'+(g.results||[]).map(r=>r.name).join('・')+'）'})),
+    ...trash.chips.map(c=>({col:'chips',id:c.id,at:c.deletedAt,label:c.date+' チップ集計'})),
+    ...trash.members.map(m=>({col:'members',id:m.id,at:m.deletedAt,label:'メンバー：'+(m.name||'')}))
+  ].sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!items.length){ el.innerHTML=''; return; }
+  el.innerHTML='<details style="margin-top:10px;"><summary class="sub">削除済みデータ（'+items.length+'件・復元できます）</summary>'+
+    items.slice(0,100).map(it=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);"><span class="sub">'+escapeHtml(it.label)+'</span><button class="btn ghost mini" onclick="restoreItem(\''+it.col+'\',\''+it.id+'\')">復元</button></div>').join('')+'</details>';
+}
+function inviteLink(){
+  let h='room='+encodeURIComponent(currentRoom());
+  const c=loadCloudCfg();
+  if(!(FIREBASE_CONFIG&&FIREBASE_CONFIG.projectId)&&c.config) h+='&cfg='+btoa(unescape(encodeURIComponent(JSON.stringify(c.config))));
+  return location.origin+location.pathname+'#'+h;
+}
+function copyInviteLink(){
+  if(!validRoom(currentRoom())){ toast('先に部屋キーを設定して接続してください'); return; }
+  const link=inviteLink();
+  const fb=()=>prompt('このリンクをメンバーに共有してください（LINE等）',link);
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(()=>toast('招待リンクをコピーしました'),fb); else fb();
+}
+function issueRoomKey(){ if($('roomInput').value.trim()&&!confirm('新しい部屋キーを発行すると、別の部屋（空のデータ）になります。よろしいですか？'))return; $('roomInput').value=newRoomKey(); toast('発行しました。「接続して同期」を押してください'); }
+/* 招待リンク（#room=...）から開いた場合に部屋キーを取り込む。#以降はサーバーに送られない */
+function applyInviteFromHash(){
+  const h=(location.hash||'').replace(/^#/,''); if(!h)return false;
+  const p=new URLSearchParams(h); const room=p.get('room'); if(!room)return false;
+  if(!validRoom(room)){ toast('招待リンクの部屋キーが正しくありません'); return false; }
+  const c=loadCloudCfg(); let conf=c.config;
+  const cf=p.get('cfg'); if(cf){ try{ conf=JSON.parse(decodeURIComponent(escape(atob(cf)))); }catch(e){} }
+  saveCloudCfg({...c,config:conf,roomId:room,disabled:false});
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+  return true;
+}
 async function connectCloudFromForm(){
-  const raw=$('fbConfigInput').value.trim(); const room=$('roomInput').value.trim()||'main'; let cfg=null;
+  const raw=$('fbConfigInput').value.trim(); const room=$('roomInput').value.trim(); let cfg=null;
+  if(!validRoom(room)){ toast('部屋キーは英数字16文字以上です。「新しい部屋キーを発行」で作れます'); return; }
   if(raw){ try{ cfg=JSON.parse(raw); }catch(e){ try{ cfg=(new Function('return ('+raw+')'))(); }catch(e2){ toast('設定の形式が読み取れません'); return; } } if(!cfg.projectId){ toast('projectId が見つかりません'); return; } }
   saveCloudCfg({config:cfg||loadCloudCfg().config,roomId:room});
   toast('接続中…'); fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
-  const ok=await initCloud(); toast(ok?'クラウド接続しました ☁️':'接続失敗: '+cloudErr); fillSettingsForm(); updateSyncBadge();
+  const ok=await initCloud(); toast(ok?'クラウド接続しました ☁️':'接続失敗: '+cloudErr); fillSettingsForm(); updateSyncBadge(); renderTrash();
 }
 function disconnectCloud(){ fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[]; const c=loadCloudCfg(); saveCloudCfg({...c,disabled:true}); mode='local'; cloudErr=''; loadLocal(); renderAll(); updateSyncBadge(); toast('ローカルモードに戻しました'); }
 
 /* ===== 同期バッジ / 共通描画 ===== */
-function updateSyncBadge(){ const b=$('syncBadge'),t=$('syncTxt'); b.className='sync '+(mode==='cloud'?'cloud':(cloudErr?'err':'local')); t.textContent=mode==='cloud'?'クラウド同期':(cloudErr?'ローカル(未接続)':'ローカル'); }
+function updateSyncBadge(){ const b=$('syncBadge'),t=$('syncTxt'); if(!b||!t)return; let cls,txt;
+  if(mode==='cloud'){ const pc=pendingCount(), off=(typeof navigator!=='undefined'&&navigator.onLine===false);
+    if(pc>0){ cls='pending'; txt='未同期 '+pc+'件'+(off?'（オフライン）':''); } else if(off){ cls='pending'; txt='オフライン'; } else { cls='cloud'; txt='クラウド同期'; } }
+  else { cls=cloudErr?'err':'local'; txt=cloudErr?'ローカル(未接続)':'ローカル'; }
+  b.className='sync '+cls; t.textContent=txt; }
+window.addEventListener('online',()=>updateSyncBadge()); window.addEventListener('offline',()=>updateSyncBadge());
+/* 永続化が使えない端末（プライベートブラウズ等）で未送信があるまま閉じようとしたら警告 */
+window.addEventListener('beforeunload',e=>{ if(mode==='cloud'&&fbPersist===false&&pendingCount()>0){ e.preventDefault(); e.returnValue=''; } });
 function renderAll(){
   const active=document.querySelector('.tab.active');
   if(active){ const id=active.id.replace('tab-',''); if(id==='dash')renderDashboard(); else if(id==='analysis')renderAnalysis(); else if(id==='history')renderHistory(); else if(id==='members')renderMembers(); else if(id==='settings')fillSettingsForm(); }
@@ -1166,9 +1327,10 @@ async function boot(){
   $('playerCount').value=state.settings.defaultPlayerCount||4;
   if($('gameRate'))$('gameRate').value=state.settings.yenPerPoint;
   rebuildSeats(); renderYaku(); updateSyncBadge(); updateMeBadge();
+  applyInviteFromHash();
   const cfg=loadCloudCfg();
   if(effectiveConfig()&&!cfg.disabled){ if($('roomInput'))$('roomInput').value=cfg.roomId||ROOM_ID; await initCloud(); updateSyncBadge(); }
-  renderAll();
+  renderAll(); renderTrash();
 }
 document.addEventListener('keydown',padKeydown);
 window.addEventListener('DOMContentLoaded',boot);
