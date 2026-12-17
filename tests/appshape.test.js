@@ -1,5 +1,5 @@
 // 実行: npm run test:app（アプリがサンプルデータ・3人戦・ごみ箱操作で書き込む実データがルールを通るか）
-// index.html が実際に作るデータ形状が firestore.rules(v2.8) を通るかをエミュレータで検証
+// index.html が実際に作るデータ形状が firestore.rules(v2.8) を通るかをエミュレータで検証（受信・読み込み時の正規化後の形も含む）
 const fs=require('fs');
 const {JSDOM}=require('jsdom');
 const {initializeTestEnvironment,assertSucceeds}=require('@firebase/rules-unit-testing');
@@ -7,7 +7,7 @@ const ROOM='AbCdEfGhJkMnPqRs2345';
 (async()=>{
   const html=fs.readFileSync('index.html','utf8').replace(/<script[^>]+src=[^>]+><\/script>/g,'');
   const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://localhost/',pretendToBeVisual:true});
-  const w=dom.window; w.confirm=()=>true; w.alert=()=>{};
+  const w=dom.window; w.confirm=()=>true; w.alert=()=>{}; w.scrollTo=()=>{}; w.scrollBy=()=>{};
   await new Promise(r=>setTimeout(r,300));
   const S=w.eval('state');
   await w.eval('generateSampleData()');
@@ -28,6 +28,12 @@ const ROOM='AbCdEfGhJkMnPqRs2345';
   for(const m of members) await t('member '+m.name,room.collection('members').doc(m.id).set(m));
   for(const g of games) await t('game '+g.id+' '+g.date,room.collection('games').doc(g.id).set(g));
   for(const c of chips) await t('chip '+c.date+' n='+c.entries.length,room.collection('chips').doc(c.id).set(c));
+  // 読み込み（バックアップ復元）・受信時の正規化後の形もルールを通るか（v2.7.1）
+  const N=n=>w.eval(n);
+  for(const g of games.slice(0,10)) await t('normalized game '+g.id,room.collection('games').doc(g.id).set(JSON.parse(JSON.stringify(N('normalizeGame')(g)))));
+  for(const c of chips.slice(0,5)) await t('normalized chip '+c.id,room.collection('chips').doc(c.id).set(JSON.parse(JSON.stringify(N('normalizeChip')(c)))));
+  for(const m of members.slice(0,3)) await t('normalized member '+m.id,room.collection('members').doc(m.id).set(JSON.parse(JSON.stringify(N('normalizeMember')(m)))));
+  await t('normalized settings',room.set({settings:JSON.parse(JSON.stringify(N('normalizeSettings')(S.settings)))},{merge:true}));
   const soft={deleted:true,deletedAt:Date.now(),deletedBy:null};
   await t('softDel game',room.collection('games').doc(games[0].id).set(soft,{merge:true}));
   await t('restore game',room.collection('games').doc(games[0].id).set({deleted:false},{merge:true}));
