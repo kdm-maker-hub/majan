@@ -1,0 +1,29 @@
+# プルリクエストと main への push で自動テストを実行する（Firebase エミュレータを使用。秘密情報は不要）
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: 計算エンジン（Java不要）
+        run: npm run test:calc
+      - name: セキュリティルール
+        run: npm test
+      - name: アプリのデータ形状 × ルール
+        run: npm run test:app
