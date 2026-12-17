@@ -9,6 +9,8 @@
 ## 構成
 - `index.html` … アプリ本体。単一ファイル、バニラJS、モバイル優先。外部依存は CDN の Chart.js と Firebase compat SDK のみ
 - `firestore.rules` … Firestore セキュリティルール（v2.8）
+- `manifest.webmanifest` / `sw.js` / `icons/` … PWA 化（ホーム画面に追加・オフライン起動・ストア配布の土台）。**リリースごとに sw.js の `CACHE` の版を上げる**
+- `docs/legal/` … 利用規約・プライバシーポリシーの雛形（有料配布用。【 】を埋めて公開）
 - `firebase.json` … エミュレータ設定
 - `tests/rules.test.js` … ルールの単体テスト（エミュレータ）
 - `tests/appshape.test.js` … index.html が作るデータがルールを通るかの結合テスト（エミュレータ＋jsdom）

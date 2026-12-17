@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f5132">
+<meta name="apple-mobile-web-app-title" content="麻雀成績">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>麻雀成績管理</title>
 
 <!-- ============================================================= -->
@@ -490,7 +494,7 @@
         <button class="btn danger mini" style="margin-top:10px;width:100%;" onclick="clearAll()">全データを消去</button>
         <div id="trashBox"></div>
       </div>
-      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.7</div>
+      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.8</div>
     </section>
   </main>
 </div>
@@ -1334,6 +1338,8 @@ async function boot(){
 }
 document.addEventListener('keydown',padKeydown);
 window.addEventListener('DOMContentLoaded',boot);
+/* ホーム画面に追加・オフライン起動用（http(s) で開いたときだけ。ファイルを直接開いた場合は何もしない） */
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw register failed',e)); }); }
 </script>
 </body>
 </html>

@@ -1,0 +1,19 @@
+{
+  "name": "麻雀成績管理",
+  "short_name": "麻雀成績",
+  "description": "仲間内の麻雀の順位精算・チップ精算・成績分析をスマホで。",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f4f3",
+  "theme_color": "#0f5132",
+  "categories": ["sports", "lifestyle", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
