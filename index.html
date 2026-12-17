@@ -79,6 +79,8 @@
   .seat input.score.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,162,74,.4);background:#fffdf5;}
   .keypad{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1e2b27;border-radius:16px 16px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.3);transform:translateY(115%);transition:transform .22s ease;max-width:760px;margin:0 auto;}
   .keypad.show{transform:none;}
+  body.pad-open{padding-bottom:420px;}
+  body.pad-open .toast{bottom:auto;top:64px;} /* テンキーの上に通知が重ならないようにする */ /* テンキー表示中は下に余白を足し、下の席までスクロールできるようにする */
   .kp-head{display:flex;align-items:center;gap:10px;padding:2px 4px 10px;}
   .kp-head .pd{flex:1;display:flex;align-items:center;justify-content:space-between;background:#0f1a16;border-radius:10px;padding:8px 12px;color:#fff;min-height:42px;}
   .pd .pd-seat{font-size:12.5px;color:#9fc6b3;font-weight:700;display:flex;align-items:center;gap:6px;}
@@ -294,6 +296,7 @@
               </select>
             </div>
           </div>
+          <div style="display:flex;justify-content:flex-end;margin:-4px 0 8px;"><button class="btn ghost mini" onclick="fillLastMembers()">↺ 前回と同じメンバー</button></div>
           <div class="heads"><span></span><span>メンバー</span><span>最終持ち点</span><span>焼鳥</span></div>
           <div class="seat-grid" id="seatGrid"></div>
           <div class="sub" style="margin-top:8px;">※飛んだ人はマイナスのまま入力。「焼鳥」は和了が一度も無かった人にチェック。</div>
@@ -320,7 +323,8 @@
             <div class="chk" id="calcChecks"></div>
           </div>
         </div>
-        <button class="btn primary" id="saveBtn" onclick="saveGame()">成績データに保存</button>
+        <button class="btn primary" id="saveBtn" onclick="saveGame()" aria-describedby="saveHint">成績データに保存</button>
+        <div id="saveHint" class="sub" style="text-align:center;margin-top:6px;min-height:18px;" aria-live="polite"></div>
       </div>
 
       <!-- チップ集計 -->
@@ -386,7 +390,7 @@
       <div class="card">
         <h2><span class="ico">👥</span>メンバー管理</h2>
         <div class="row" style="margin-bottom:12px;">
-          <input type="text" id="newMemberName" placeholder="名前を入力" maxlength="12" onkeydown="if(event.key==='Enter')addMember()">
+          <input type="text" id="newMemberName" placeholder="名前を入力（12文字まで）" maxlength="12" aria-label="追加するメンバーの名前" onkeydown="if(event.key==='Enter')addMember()">
           <button class="btn primary mini" style="flex:0 0 80px;" onclick="addMember()">追加</button>
         </div>
         <div class="mlist" id="memberList"></div>
@@ -490,28 +494,28 @@
         <button class="btn danger mini" style="margin-top:10px;width:100%;" onclick="clearAll()">全データを消去</button>
         <div id="trashBox"></div>
       </div>
-      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.7</div>
+      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.7.1</div>
     </section>
   </main>
 </div>
 
-<div class="keypad" id="keypad">
+<div class="keypad" id="keypad" role="group" aria-label="点数入力テンキー">
   <div class="kp-head"><div class="pd" id="padDisplay"></div><button class="kp-x" onclick="closePad()">完了</button></div>
   <div class="kp-grid">
     <button onclick="padKey('7')">7</button><button onclick="padKey('8')">8</button><button onclick="padKey('9')">9</button>
     <button onclick="padKey('4')">4</button><button onclick="padKey('5')">5</button><button onclick="padKey('6')">6</button>
     <button onclick="padKey('1')">1</button><button onclick="padKey('2')">2</button><button onclick="padKey('3')">3</button>
-    <button class="kp-fn" onclick="padSign()">±</button><button onclick="padKey('0')">0</button><button class="kp-fn" onclick="padKey('00')">00</button>
+    <button class="kp-fn" onclick="padSign()" aria-label="プラスとマイナスを切り替え">±</button><button onclick="padKey('0')">0</button><button class="kp-fn" onclick="padKey('00')">00</button>
   </div>
   <div class="kp-foot">
-    <button class="kp-clear" onclick="padClear()">C</button>
-    <button class="kp-back" onclick="padBack()">⌫</button>
+    <button class="kp-clear" onclick="padClear()" aria-label="クリア">C</button>
+    <button class="kp-back" onclick="padBack()" aria-label="1文字消す">⌫</button>
     <button class="kp-next" onclick="padNext()">次の席 ▶</button>
   </div>
 </div>
 
-<nav class="tabbar">
-  <button data-tab="input" class="on" onclick="showTab('input')"><span class="ti">🀙</span>入力</button>
+<nav class="tabbar" aria-label="画面の切り替え">
+  <button data-tab="input" class="on" aria-current="page" onclick="showTab('input')"><span class="ti">🀙</span>入力</button>
   <button data-tab="dash" onclick="showTab('dash')"><span class="ti">🏆</span>成績</button>
   <button data-tab="analysis" onclick="showTab('analysis')"><span class="ti">🔎</span>分析</button>
   <button data-tab="history" onclick="showTab('history')"><span class="ti">📜</span>履歴</button>
@@ -519,8 +523,8 @@
   <button data-tab="settings" onclick="showTab('settings')"><span class="ti">⚙️</span>設定</button>
 </nav>
 
-<div class="toast" id="toast"></div>
-<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -595,13 +599,18 @@ function pct(x){ return (x*100).toFixed(1)+'%'; }
 function clsPN(x){ return x>0?'pos':x<0?'neg':''; }
 function memberName(id){ const m=state.members.find(m=>m.id===id); return m?m.name:'(削除)'; }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* 日付：端末のローカル日付で作る（toISOString は UTC のため日本では朝9時まで前日になっていた） */
+function localDateStr(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* 対局日の既定値：朝6時より前は前日扱い（日付をまたぐ深夜の対局を同じ日の精算にまとめる） */
+const DAY_ROLLOVER_HOUR=6;
+function defaultPlayDate(now){ const d=new Date((now||new Date()).getTime()); if(d.getHours()<DAY_ROLLOVER_HOUR)d.setDate(d.getDate()-1); return localDateStr(d); }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1900); }
 
 /* ===== タブ / 入力モード ===== */
 function showTab(name){
   document.querySelectorAll('.tab').forEach(s=>s.classList.remove('active'));
   $('tab-'+name).classList.add('active');
-  document.querySelectorAll('nav.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  document.querySelectorAll('nav.tabbar button').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('on',on); if(on)b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   if(name==='dash')renderDashboard();
   if(name==='analysis')renderAnalysis();
   if(name==='history')renderHistory();
@@ -615,7 +624,7 @@ function setInputMode(m){
   $('seg-chip').classList.toggle('on',m==='chip');
   $('mode-game').style.display=m==='game'?'':'none';
   $('mode-chip').style.display=m==='chip'?'':'none';
-  if(m==='chip'){ if(!$('chipDate').value)$('chipDate').value=new Date().toISOString().slice(0,10); if(!editingChipId)chipParticipants=defaultChipParticipants($('chipDate').value); renderChipForm(); }
+  if(m==='chip'){ if(!$('chipDate').value)$('chipDate').value=defaultPlayDate(); if(!editingChipId)chipParticipants=defaultChipParticipants($('chipDate').value); renderChipForm(); }
 }
 
 /* ===== 対局入力 ===== */
@@ -637,8 +646,20 @@ function sortedActiveMembers(){ const mp=lastPlayedMap(); return state.members.f
 function memberOptions(sel,excl){
   const act=sortedActiveMembers();
   let html='<option value="">選択…</option>';
+  /* 編集中の半荘に休止中・削除済みのメンバーがいても、選択肢から消さない（消すと保存できなくなる） */
+  if(sel&&!act.some(m=>m.id===sel)){ const m=state.members.find(x=>x.id===sel); html+=`<option value="${sel}" selected>${escapeHtml(m?m.name+'（休止中）':seatNameHint(sel))}</option>`; }
   act.forEach(m=>{ if(excl&&excl.has(m.id)&&m.id!==sel)return; html+=`<option value="${m.id}" ${m.id===sel?'selected':''}>${escapeHtml(m.name)}</option>`; });
   return html;
+}
+/* 削除済みメンバーの表示名：編集中の半荘に残っている名前を使う */
+function seatNameHint(id){ const g=editingGameId&&state.games.find(x=>x.id===editingGameId); const r=g&&g.results.find(x=>x.memberId===id); return (r&&r.name?r.name:'削除済み')+'（削除済み）'; }
+/* 前回の半荘と同じメンバーを席に入れる（点数は消さない） */
+function fillLastMembers(){
+  const last=[...state.games].sort((a,b)=>b.createdAt-a.createdAt)[0];
+  if(!last){ toast('まだ対局がありません'); return; }
+  if(parseInt($('playerCount').value,10)!==last.playerCount){ $('playerCount').value=last.playerCount; rebuildSeats(); }
+  last.results.forEach((r,i)=>{ const sel=$('seat-m-'+i); if(!sel)return; const ok=state.members.some(m=>m.id===r.memberId); sel.innerHTML=memberOptions(ok?r.memberId:''); sel.value=ok?r.memberId:''; });
+  onSeatMemberChange(); toast('前回のメンバーを入れました');
 }
 function refreshSeatMembers(){
   const n=parseInt($('playerCount').value,10); const chosen=new Set();
@@ -660,8 +681,12 @@ function setSeatScore(i,str){ const el=$('seat-s-'+i); if(!el)return; el.value=s
 let padIdx=null, padBuf='';
 function omitOn(){ return state.settings.omitScoreZeros!==false; }
 function padToScore(buf){ if(!omitOn())return buf; if(buf===''||buf==='-')return buf; return String(parseInt(buf,10)*100); }
-function openPad(i){ if(i===derivedIdx){ toast('ここは自動計算の席です'); return; } padIdx=i; const cur=$('seat-s-'+i).value||''; padBuf=(omitOn()&&cur!==''&&!isNaN(parseInt(cur,10)))?String(Math.trunc(parseInt(cur,10)/100)):cur; $('keypad').classList.add('show'); highlightSeat(); updatePadDisplay(); }
-function closePad(){ padIdx=null; $('keypad').classList.remove('show'); highlightSeat(); }
+function openPad(i){ if(i===derivedIdx){ toast('ここは自動計算の席です'); return; } padIdx=i; const cur=$('seat-s-'+i).value||''; padBuf=(omitOn()&&cur!==''&&!isNaN(parseInt(cur,10)))?String(Math.trunc(parseInt(cur,10)/100)):cur; $('keypad').classList.add('show'); document.body.classList.add('pad-open'); highlightSeat(); updatePadDisplay(); keepSeatVisible(i); }
+function closePad(){ padIdx=null; $('keypad').classList.remove('show'); document.body.classList.remove('pad-open'); highlightSeat(); }
+/* 入力中の席がテンキーの裏に隠れないようにスクロールする（小さい画面で西・北の席が見えなくなるのを防ぐ） */
+function keepSeatVisible(i){ const el=$('seat-s-'+i), kp=$('keypad'); if(!el||!kp||!el.getBoundingClientRect)return;
+  const r=el.getBoundingClientRect(), kpH=kp.offsetHeight||0, limit=window.innerHeight-kpH-12, hdr=56;
+  if(r.bottom>limit) window.scrollBy({top:r.bottom-limit,behavior:'smooth'}); else if(r.top<hdr) window.scrollBy({top:r.top-hdr,behavior:'smooth'}); }
 function highlightSeat(){ const n=parseInt($('playerCount').value,10); for(let i=0;i<n;i++){ const el=$('seat-s-'+i); if(el) el.classList.toggle('active', i===padIdx); } }
 function updatePadDisplay(){ const d=$('padDisplay'); if(!d||padIdx==null)return; const me=$('seat-m-'+padIdx); const mid=me?me.value:''; const nm=mid?memberName(mid):WINDS[padIdx]+'家'; const shown=(padBuf===''||padBuf==='-')?'<span style="color:#7d9a8c">0</span>':escapeHtml(padBuf); const full=(omitOn()&&padBuf!==''&&padBuf!=='-'&&!isNaN(parseInt(padBuf,10)))?(parseInt(padBuf,10)*100):null; d.innerHTML=`<span class="pd-seat"><span class="pd-w ${WIND_CLASS[padIdx]}">${WINDS[padIdx]}</span> ${escapeHtml(nm)}</span><span class="pd-val">${shown}${full!=null?' <span style="font-size:13px;color:#9fc6b3;font-weight:600;">= '+full.toLocaleString()+'点</span>':''}</span>`; }
 function padKey(ch){ if(padIdx==null)return; if(ch==='00'){ if(padBuf===''||padBuf==='-'||padBuf==='0')return; padBuf+='00'; } else if(padBuf==='0'){ padBuf=ch; } else if(padBuf==='-0'){ padBuf='-'+ch; } else { padBuf+=ch; } commitPad(); }
@@ -670,7 +695,7 @@ function padClear(){ if(padIdx==null)return; padBuf=''; commitPad(); }
 function padSign(){ if(padIdx==null)return; padBuf=padBuf.startsWith('-')?padBuf.slice(1):('-'+padBuf); commitPad(); }
 function commitPad(){ setSeatScore(padIdx,padToScore(padBuf)); updatePadDisplay(); }
 function padNext(){ if(padIdx==null)return; const n=parseInt($('playerCount').value,10); for(let k=1;k<=n;k++){ const j=(padIdx+k)%n; if(j!==derivedIdx){ openPad(j); return; } } closePad(); }
-function padKeydown(e){ if(padIdx==null)return; if(e.key>='0'&&e.key<='9'){ padKey(e.key); e.preventDefault(); } else if(e.key==='Backspace'){ padBack(); e.preventDefault(); } else if(e.key==='-'){ padSign(); e.preventDefault(); } else if(e.key==='Enter'){ padNext(); e.preventDefault(); } else if(e.key==='Escape'){ closePad(); } }
+function padKeydown(e){ if(padIdx==null)return; const tg=e.target; if(tg&&/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName)&&!tg.readOnly)return; /* レート欄など普通の入力欄への入力は横取りしない */ if(e.key>='0'&&e.key<='9'){ padKey(e.key); e.preventDefault(); } else if(e.key==='Backspace'){ padBack(); e.preventDefault(); } else if(e.key==='-'){ padSign(); e.preventDefault(); } else if(e.key==='Enter'){ padNext(); e.preventDefault(); } else if(e.key==='Escape'){ closePad(); } }
 function deriveAndRecalc(){
   const n=parseInt($('playerCount').value,10);
   const filled=[];
@@ -692,6 +717,8 @@ const YAKU_LEVELS=['跳満','倍満','三倍満','役満','数え役満','オー
 function addYaku(){ yakuList.push({memberId:(seatedMembers()[0]||''),level:'跳満'}); renderYaku(); }
 function removeYaku(i){ yakuList.splice(i,1); renderYaku(); }
 function renderYaku(){ const box=$('yakuList'); if(!box)return; const seated=seatedMembers();
+  /* 席から外れた人の大物手は、画面に見えている人（席の先頭）に付け替える。見えない人のまま保存時に消えるのを防ぐ */
+  yakuList.forEach(y=>{ if(seated.length&&seated.indexOf(y.memberId)<0) y.memberId=seated[0]; });
   box.innerHTML=yakuList.map((y,i)=>{
     const mo=(seated.length?seated:[]).map(id=>`<option value="${id}" ${id===y.memberId?'selected':''}>${escapeHtml(memberName(id))}</option>`).join('')||'<option value="">先に席を選択</option>';
     const lo=YAKU_LEVELS.map(l=>`<option ${l===y.level?'selected':''}>${l}</option>`).join('');
@@ -745,6 +772,9 @@ function updateSaveBtn(seats,scored){
   const ids=seats.map(x=>x.memberId);
   const okSel=ids.every(x=>x)&&new Set(ids).size===ids.length;
   $('saveBtn').disabled=!(scored&&okSel);
+  /* 保存できない理由を表示（ボタンが押せない理由が分からない、を防ぐ） */
+  const hint=$('saveHint'); if(hint){ const noMem=ids.filter(x=>!x).length, noSc=seats.filter(x=>x.finalScore===null||isNaN(x.finalScore)).length;
+    hint.textContent=(scored&&okSel)?'':(noMem?'メンバーを選んでください（あと'+noMem+'席）':new Set(ids).size!==ids.length?'同じメンバーが2つの席にいます':noSc?'持ち点を入力してください（あと'+noSc+'席・最後の1席は自動計算）':''); }
   $('saveBtn').textContent=editingGameId?'編集を保存':'成績データに保存';
 }
 async function saveGame(){
@@ -758,18 +788,19 @@ async function saveGame(){
   const tobi=currentTobi(seats);
   const res=computeSettlement(seats.map(x=>({finalScore:x.finalScore,yakitori:x.yakitori})), engineSettings(seats.length,tobi,currentRate()));
   const game={ id:editingGameId||uid(), type:'game',
-    date:$('gameDate').value||new Date().toISOString().slice(0,10),
+    date:$('gameDate').value||defaultPlayDate(),
     playerCount:seats.length,
     createdAt:editingGameId?(state.games.find(g=>g.id===editingGameId)?.createdAt||Date.now()):Date.now(),
     tobi:tobi, yenPerPoint:currentRate(), rules:rulesFor(seats.length), recordedBy:(whoAmI()||null),
     yakuman:yakuList.filter(y=>seats.some(s=>s.memberId===y.memberId)).map(y=>({memberId:y.memberId,level:y.level})),
-    results:seats.map((x,i)=>({memberId:x.memberId,name:memberName(x.memberId),finalScore:x.finalScore,yakitori:!!x.yakitori,rank:res[i].rank,uma:res[i].uma,oka:res[i].oka,tobi:res[i].tobi,yaki:res[i].yaki,finalPts:res[i].finalPts,money:res[i].money})) };
+    results:seats.map((x,i)=>({memberId:x.memberId,name:resultName(x.memberId),finalScore:x.finalScore,yakitori:!!x.yakitori,rank:res[i].rank,uma:res[i].uma,oka:res[i].oka,tobi:res[i].tobi,yaki:res[i].yaki,finalPts:res[i].finalPts,money:res[i].money})) };
   await upsertGame(game);
   const wasEdit=!!editingGameId; editingGameId=null; editingRules=null; $('editingBar').classList.remove('show');
   resetGameForm();
   toast(wasEdit?'対局を更新しました':'保存しました 🀄');
   showTab('dash');
 }
+function resultName(id){ const m=state.members.find(x=>x.id===id); if(m)return m.name; const g=editingGameId&&state.games.find(x=>x.id===editingGameId); const r=g&&g.results.find(x=>x.memberId===id); return (r&&r.name)||memberName(id); }
 function resetGameForm(){
   const n=parseInt($('playerCount').value,10);
   for(let i=0;i<n;i++){ $('seat-m-'+i).value=''; const s=$('seat-s-'+i); s.value=''; s.classList.remove('derived'); s.removeAttribute('title'); $('seat-y-'+i).checked=false; }
@@ -782,8 +813,8 @@ function loadGameToInput(id){
   editingRules=g.rules?JSON.parse(JSON.stringify(g.rules)):null;
   if(!g.rules) toast('この対局は旧形式のため、現在のルール設定で再計算されます');
   $('gameDate').value=g.date; $('playerCount').value=g.playerCount; rebuildSeats();
-  g.results.forEach((r,i)=>{ if($('seat-m-'+i)){ $('seat-m-'+i).value=r.memberId; const s=$('seat-s-'+i); s.value=String(r.finalScore); s.classList.remove('derived'); $('seat-y-'+i).checked=!!r.yakitori; } });
-  manualEntered=g.results.map(()=>true); derivedIdx=null;
+  g.results.forEach((r,i)=>{ if($('seat-m-'+i)){ $('seat-m-'+i).innerHTML=memberOptions(r.memberId); $('seat-m-'+i).value=r.memberId; const s=$('seat-s-'+i); s.value=String(r.finalScore); s.classList.remove('derived'); $('seat-y-'+i).checked=!!r.yakitori; } });
+  manualEntered=g.results.map(()=>true); derivedIdx=null; refreshSeatMembers();
   tobiSel={}; (g.tobi||[]).forEach(t=>{ tobiSel[t.busted]=t.buster; });
   yakuList=(g.yakuman||[]).map(y=>({memberId:y.memberId,level:y.level})); renderYaku();
   if($('gameRate'))$('gameRate').value=(g.yenPerPoint!=null?g.yenPerPoint:state.settings.yenPerPoint);
@@ -833,7 +864,7 @@ async function saveChips(){
   if(entries.length===0){ toast('チップ枚数を入力してください'); return; }
   const sum=entries.reduce((a,e)=>a+e.chips,0);
   if(sum!==0 && !confirm(`チップ合計が ${sum} で0ではありません。保存しますか？`)) return;
-  const rec={ id:editingChipId||uid(), type:'chip', date:$('chipDate').value||new Date().toISOString().slice(0,10),
+  const rec={ id:editingChipId||uid(), type:'chip', date:$('chipDate').value||defaultPlayDate(),
     createdAt:editingChipId?(state.chips.find(c=>c.id===editingChipId)?.createdAt||Date.now()):Date.now(), yenPerChip:chipRate(), entries };
   await upsertChip(rec);
   const wasEdit=!!editingChipId; editingChipId=null; editingChipRate=null; $('editingBar').classList.remove('show');
@@ -1079,8 +1110,11 @@ function renderMembers(){
   if(state.members.length===0){ list.innerHTML='<div class="empty"><div class="big">👥</div>メンバーを追加してください</div>'; return; }
   list.innerHTML=state.members.map(m=>`<div class="mitem ${m.active===false?'off':''}"><div class="avatar">${escapeHtml(m.name.slice(0,1))}</div><div class="mn">${escapeHtml(m.name)} ${m.active===false?'<span class="tag">休止中</span>':''}</div><button class="btn ghost mini" onclick="renameMember('${m.id}')">改名</button><button class="btn ghost mini" onclick="toggleMember('${m.id}')">${m.active===false?'復帰':'休止'}</button><button class="btn danger mini" onclick="deleteMember('${m.id}')">削除</button></div>`).join('');
 }
-async function addMember(){ const inp=$('newMemberName'),name=inp.value.trim(); if(!name){ toast('名前を入力してください'); return; } if(state.members.some(m=>m.name===name)){ toast('同じ名前があります'); return; } await upsertMember({id:uid(),name,active:true}); inp.value=''; renderMembers(); }
-async function renameMember(id){ const m=state.members.find(x=>x.id===id); if(!m)return; const name=prompt('新しい名前',m.name); if(name===null)return; const nm=name.trim(); if(!nm)return; await upsertMember({...m,name:nm}); renderMembers(); }
+const MAX_NAME=12;
+/* 名前の確認：空・長すぎ・重複はエラー文を返す（問題なければ空文字） */
+function memberNameError(name,selfId){ if(!name)return '名前を入力してください'; if(name.length>MAX_NAME)return '名前は'+MAX_NAME+'文字までです'; if(state.members.some(m=>m.name===name&&m.id!==selfId))return '同じ名前があります'; return ''; }
+async function addMember(){ const inp=$('newMemberName'),name=inp.value.trim(); const er=memberNameError(name); if(er){ toast(er); return; } await upsertMember({id:uid(),name,active:true}); inp.value=''; renderMembers(); toast(name+' さんを追加しました'); }
+async function renameMember(id){ const m=state.members.find(x=>x.id===id); if(!m)return; const name=prompt('新しい名前（'+MAX_NAME+'文字まで）',m.name); if(name===null)return; const nm=name.trim(); if(nm===m.name)return; const er=memberNameError(nm,id); if(er){ toast(er); return; } await upsertMember({...m,name:nm}); renderMembers(); toast('名前を変更しました'); }
 async function toggleMember(id){ const m=state.members.find(x=>x.id===id); if(!m)return; await upsertMember({...m,active:m.active===false}); renderMembers(); }
 async function deleteMember(id){ const used=state.games.some(g=>g.results.some(r=>r.memberId===id))||state.chips.some(c=>c.entries.some(e=>e.memberId===id)); if(!confirm(used?'このメンバーは記録に含まれます。削除すると集計から外れます。削除しますか？':'削除しますか？'))return; await removeMember(id); renderMembers(); }
 
@@ -1108,8 +1142,9 @@ async function saveSettingsFromForm(){
   const s={...state.settings};
   s.startPts=parseInt($('set-start').value,10)||25000;
   s.returnPts=parseInt($('set-return').value,10)||s.startPts;
-  s.startPts3=$('set-start3')?(parseInt($('set-start3').value,10)||0):s.startPts3;
-  s.returnPts3=$('set-return3')?(parseInt($('set-return3').value,10)||s.startPts3||0):s.returnPts3;
+  /* 3人の基準点は空欄なら既定値（35000/40000）。0にすると4人用の値で計算されてしまうため */
+  s.startPts3=$('set-start3')?(parseInt($('set-start3').value,10)||DEFAULT_SETTINGS.startPts3):s.startPts3;
+  s.returnPts3=$('set-return3')?(parseInt($('set-return3').value,10)||(parseInt($('set-start3').value,10)?s.startPts3:DEFAULT_SETTINGS.returnPts3)):s.returnPts3;
   s.tobiBonus=parseFloat($('set-tobi').value)||0;
   s.yakitoriPenalty=parseFloat($('set-yaki').value)||0;
   s.yenPerPoint=parseFloat($('set-yenpt').value)||0;
@@ -1124,23 +1159,25 @@ function saveProfileFromForm(){ const mid=$('profMember').value; const pin=$('pr
 function updateMeBadge(){ const el=$('meBadge'); if(!el)return; const nm=whoAmI()?memberName(whoAmI()):''; if(nm){ el.textContent='👤 '+nm; el.style.display=''; } else { el.style.display='none'; } }
 
 /* ===== データ管理 ===== */
-function exportJSON(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mahjong-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); }
+function exportJSON(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mahjong-backup-'+localDateStr()+'.json'; a.click(); }
 function importJSON(ev){
   const f=ev.target.files[0]; if(!f)return; const rd=new FileReader();
   rd.onload=async()=>{ try{
     const data=JSON.parse(rd.result);
-    if(!data.members||!data.games){ toast('形式が違います'); return; }
+    if(!Array.isArray(data.members)||!Array.isArray(data.games)){ toast('形式が違います'); return; }
+    const inM=data.members.map(normalizeMember).filter(Boolean), inG=data.games.map(normalizeGame).filter(Boolean), inC=(Array.isArray(data.chips)?data.chips:[]).map(normalizeChip).filter(Boolean);
+    const skipped=(data.members.length-inM.length)+(data.games.length-inG.length)+((data.chips||[]).length-inC.length);
     if(!confirm('読み込んだデータを統合しますか？（同じIDは上書き）'))return;
-    const mm={}; [...state.members,...data.members].forEach(m=>mm[m.id]=m);
-    const gg={}; [...state.games,...data.games].forEach(g=>gg[g.id]=g);
-    const cc={}; [...state.chips,...(data.chips||[])].forEach(c=>cc[c.id]=c);
+    const mm={}; [...state.members,...inM].forEach(m=>mm[m.id]=m);
+    const gg={}; [...state.games,...inG].forEach(g=>gg[g.id]=g);
+    const cc={}; [...state.chips,...inC].forEach(c=>cc[c.id]=c);
     state.members=Object.values(mm); state.games=Object.values(gg); state.chips=Object.values(cc);
-    if(data.settings)state.settings={...DEFAULT_SETTINGS,...data.settings};
+    if(data.settings)state.settings=normalizeSettings(data.settings);
     if(mode==='cloud'){ for(const m of state.members)await cloudUpsertMember(m); for(const g of state.games)await cloudUpsertGame(g); for(const c of state.chips)await cloudUpsertChip(c); await cloudSaveSettings(state.settings); }
     else persistLocal();
-    renderAll(); toast('読み込みました');
+    renderAll(); toast('読み込みました'+(skipped?'（壊れたデータ'+skipped+'件は除外）':''));
   }catch(e){ toast('読み込み失敗: '+e.message); } };
-  rd.readAsText(f);
+  rd.readAsText(f); ev.target.value='';
 }
 async function generateSampleData(){
   if(mode==='cloud'){ toast('サンプル投入はローカルモード専用です（共有データを汚さないため）'); return; }
@@ -1154,7 +1191,7 @@ async function generateSampleData(){
   const yakus=['跳満','倍満','三倍満','役満','オールスター'];
   const today=new Date(); let t=Date.now()-100000000; const ng=[], nc=[];
   for(let d=19; d>=0; d--){
-    const dt=new Date(today); dt.setDate(today.getDate()-d*2); const date=dt.toISOString().slice(0,10);
+    const dt=new Date(today); dt.setDate(today.getDate()-d*2); const date=localDateStr(dt);
     const rate=[30,50,50,100][rnd(0,3)]; const nH=rnd(4,6);
     for(let h=0;h<nH;h++){
       const seats=pick(ids,4); const sc=[25000,25000,25000,25000];
@@ -1186,6 +1223,60 @@ async function clearAll(){
   if(mode==='local')persistLocal();
   renderAll(); toast('消去しました');
 }
+
+/* ===== 受信データの正規化 =====
+   クラウドや読み込みファイルから来たデータを、アプリが作る形（＝firestore.rules が許す形）に整える。
+   数値項目を数値に直し、未知の項目を落とし、記号入りIDのデータは捨てる（画面のHTMLに安全に埋め込むため）。 */
+const SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/, DATE_RE=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+function nNum(v,d){ const x=Number(v); return Number.isFinite(x)?x:(d===undefined?0:d); }
+function nStr(v,max){ return v==null?'':String(v).slice(0,max||30); }
+function okId(v){ return typeof v==='string'&&SAFE_ID.test(v); }
+function copyDelFlags(src,out){ if('deleted' in src)out.deleted=!!src.deleted; if('deletedAt' in src)out.deletedAt=nNum(src.deletedAt); if('deletedBy' in src)out.deletedBy=okId(src.deletedBy)?src.deletedBy:null; return out; }
+function normalizeMember(m){
+  if(!m||!okId(m.id))return null;
+  const out={id:m.id,name:nStr(m.name,30)||'?',active:m.active!==false};
+  return copyDelFlags(m,out);
+}
+function normalizeRules(r){
+  if(!r||typeof r!=='object')return null; const o={};
+  if(r.n===3||r.n===4)o.n=r.n;
+  ['startPts','returnPts','tobiBonus','yakitoriPenalty','moneyRound'].forEach(k=>{ if(k in r)o[k]=nNum(r[k]); });
+  if(Array.isArray(r.uma))o.uma=r.uma.slice(0,4).map(x=>nNum(x));
+  return o;
+}
+function normalizeGame(g){
+  if(!g||!okId(g.id)||!DATE_RE.test(String(g.date))||!Array.isArray(g.results))return null;
+  const results=[];
+  for(const r of g.results){ if(!r||!okId(r.memberId))return null;
+    results.push({memberId:r.memberId,name:nStr(r.name,30),finalScore:Math.round(nNum(r.finalScore)),yakitori:!!r.yakitori,
+      rank:Math.min(4,Math.max(1,Math.round(nNum(r.rank,1)))),uma:nNum(r.uma),oka:nNum(r.oka),tobi:nNum(r.tobi),yaki:nNum(r.yaki),
+      finalPts:nNum(r.finalPts),money:Math.round(nNum(r.money))}); }
+  const pc=(g.playerCount===3||g.playerCount===4)?g.playerCount:results.length;
+  const out={id:g.id,type:'game',date:g.date,playerCount:pc,createdAt:nNum(g.createdAt),
+    tobi:(Array.isArray(g.tobi)?g.tobi:[]).slice(0,4).filter(t=>t&&Number.isInteger(t.busted)&&Number.isInteger(t.buster)&&t.busted>=0&&t.buster>=0&&t.busted<results.length&&t.buster<results.length).map(t=>({busted:t.busted,buster:t.buster})),
+    yakuman:(Array.isArray(g.yakuman)?g.yakuman:[]).slice(0,20).filter(y=>y&&okId(y.memberId)).map(y=>({memberId:y.memberId,level:nStr(y.level||'役満',12)})),
+    recordedBy:okId(g.recordedBy)?g.recordedBy:null, results};
+  if(g.yenPerPoint!=null)out.yenPerPoint=nNum(g.yenPerPoint);
+  const ru=normalizeRules(g.rules); if(ru)out.rules=ru;
+  return copyDelFlags(g,out);
+}
+function normalizeChip(c){
+  if(!c||!okId(c.id)||!DATE_RE.test(String(c.date))||!Array.isArray(c.entries))return null;
+  const out={id:c.id,type:'chip',date:c.date,createdAt:nNum(c.createdAt),
+    entries:c.entries.filter(e=>e&&okId(e.memberId)).slice(0,16).map(e=>({memberId:e.memberId,name:nStr(e.name,30),chips:Math.round(nNum(e.chips)),money:Math.round(nNum(e.money))}))};
+  if(!out.entries.length)return null;
+  if(c.yenPerChip!=null)out.yenPerChip=nNum(c.yenPerChip);
+  return copyDelFlags(c,out);
+}
+/* 設定は未知の項目も残す（新しい版で増えた設定を古い端末が消さないため）。既知の項目だけ型を整える */
+function normalizeSettings(src){
+  const s={...DEFAULT_SETTINGS,...(src&&typeof src==='object'?src:{})};
+  ['defaultPlayerCount','startPts','returnPts','startPts3','returnPts3','tobiBonus','yakitoriPenalty','yenPerPoint','yenPerChip','moneyRound'].forEach(k=>{ s[k]=nNum(s[k],DEFAULT_SETTINGS[k]); });
+  if(!Array.isArray(s.uma4)||s.uma4.length!==4)s.uma4=DEFAULT_SETTINGS.uma4.slice(); else s.uma4=s.uma4.map(x=>nNum(x));
+  if(!Array.isArray(s.uma3)||s.uma3.length!==3)s.uma3=DEFAULT_SETTINGS.uma3.slice(); else s.uma3=s.uma3.map(x=>nNum(x));
+  return s;
+}
+const NORMALIZE={members:normalizeMember,games:normalizeGame,chips:normalizeChip};
 
 /* ===== 保存レイヤ ===== */
 function persistLocal(){ localStorage.setItem(LS_KEY,JSON.stringify(state)); }
@@ -1229,7 +1320,7 @@ async function initCloud(){
 function onSyncError(err){ cloudErr=(err&&(err.code||err.message))||String(err); updateSyncBadge(); toast('同期エラー: '+cloudErr); }
 function colSnap(col){
   return roomRef().collection(col).onSnapshot({includeMetadataChanges:true}, s=>{
-    const live=[],del=[]; s.docs.forEach(d=>{ const v=d.data(); (v.deleted?del:live).push(v); });
+    const live=[],del=[]; s.docs.forEach(d=>{ const v=NORMALIZE[col](d.data()); if(!v||v.id!==d.id)return; (v.deleted?del:live).push(v); });
     pendingByCol[col]=s.docs.filter(d=>d.metadata.hasPendingWrites).length;
     fromCacheAny=s.metadata.fromCache;
     const changed=s.docChanges().length>0;
@@ -1242,7 +1333,7 @@ function subscribeCloud(){
   fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
   pendingByCol={members:0,games:0,chips:0,room:0};
   fbUnsub.push(colSnap('members')); fbUnsub.push(colSnap('games')); fbUnsub.push(colSnap('chips'));
-  fbUnsub.push(roomRef().onSnapshot({includeMetadataChanges:true}, d=>{ pendingByCol.room=d.metadata.hasPendingWrites?1:0; if(d.exists&&d.data().settings){ state.settings={...DEFAULT_SETTINGS,...d.data().settings}; renderAll(); } updateSyncBadge(); }, onSyncError));
+  fbUnsub.push(roomRef().onSnapshot({includeMetadataChanges:true}, d=>{ pendingByCol.room=d.metadata.hasPendingWrites?1:0; if(d.exists&&d.data().settings){ state.settings=normalizeSettings(d.data().settings); renderAll(); } updateSyncBadge(); }, onSyncError));
 }
 /* 書き込みはサーバー応答を待たない（電波が無いとawaitが返らず画面が固まるため）。端末に即反映し、送信は裏で行う */
 function cloudWrite(p){ p.catch(onSyncError); }
@@ -1316,14 +1407,17 @@ function renderAll(){
   if(inputMode==='game'){ if($('seat-m-0')) refreshSeatMembers(); }
   else if(inputMode==='chip' && $('mode-chip').style.display!=='none'){ renderChipForm(); }
 }
-function openModal(html){ $('sheet').innerHTML=html; $('modal').classList.add('show'); }
-function closeModal(){ $('modal').classList.remove('show'); }
+let modalReturnFocus=null;
+function openModal(html){ modalReturnFocus=document.activeElement; $('sheet').innerHTML=html; $('modal').classList.add('show'); try{ $('sheet').focus({preventScroll:true}); }catch(e){} }
+function closeModal(){ $('modal').classList.remove('show'); if(modalReturnFocus&&modalReturnFocus.focus){ try{ modalReturnFocus.focus({preventScroll:true}); }catch(e){} } modalReturnFocus=null; }
+/* Esc でモーダルを閉じる（PC・外付けキーボード向け）。テンキーの Esc は padKeydown 側で処理 */
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('modal').classList.contains('show')){ closeModal(); e.preventDefault(); } });
 
 /* ===== 起動 ===== */
 async function boot(){
   loadLocal();
-  $('gameDate').value=new Date().toISOString().slice(0,10);
-  $('chipDate').value=new Date().toISOString().slice(0,10);
+  $('gameDate').value=defaultPlayDate();
+  $('chipDate').value=defaultPlayDate(); autoDate=defaultPlayDate();
   $('playerCount').value=state.settings.defaultPlayerCount||4;
   if($('gameRate'))$('gameRate').value=state.settings.yenPerPoint;
   rebuildSeats(); renderYaku(); updateSyncBadge(); updateMeBadge();
@@ -1333,6 +1427,10 @@ async function boot(){
   renderAll(); renderTrash();
 }
 document.addEventListener('keydown',padKeydown);
+/* 開きっぱなし（ホーム画面アプリ等）で日をまたいだら、自動で入れた日付だけ新しい日に更新する。手で変えた日付と編集中は触らない */
+let autoDate='';
+function refreshAutoDate(){ const d=defaultPlayDate(); if(!autoDate||d===autoDate)return; ['gameDate','chipDate'].forEach(id=>{ const el=$(id); if(el&&el.value===autoDate&&!editingGameId&&!editingChipId){ el.value=d; if(id==='chipDate'&&inputMode==='chip')onChipDateChange(); } }); autoDate=d; }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')refreshAutoDate(); });
 window.addEventListener('DOMContentLoaded',boot);
 </script>
 </body>
