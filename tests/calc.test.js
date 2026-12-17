@@ -188,5 +188,15 @@ const sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
     E("mode='cloud'"); E('saveGame()'); E("mode='local'");
     eq(E('state.games.length'),n); eq(alerted,1); w.alert=()=>{}; E('cancelEdit()');
   });
+  t('履歴：20日ずつ表示し「さらに表示」で続きを出す',()=>{
+    for(let i=0;i<25;i++) st.chips.push({id:'hc'+i,type:'chip',date:'2025-01-'+String(i+1).padStart(2,'0'),createdAt:i,yenPerChip:100,entries:[{memberId:'m1',name:'x',chips:0,money:0}]});
+    E('renderHistory()'); const L=()=>w.document.querySelectorAll('#historyList .daycard').length;
+    const total=E('new Set([...state.games.map(g=>g.date),...state.chips.map(c=>c.date)]).size');
+    eq(L(),20); ok(/さらに表示（残り/.test(w.document.getElementById('historyList').textContent));
+    E('historyLimit+=HISTORY_PAGE; renderHistory()'); eq(L(),Math.min(40,total));
+  });
+  t('チップ欄はiPhoneでマイナスを打てるキーボードにする（inputmode=numericにしない）',()=>{
+    E("setInputMode('chip')"); E("addChipParticipant('m1')"); const el=w.document.querySelector('#chipGrid input[type=number]'); ok(el,'チップ欄あり'); eq(el.getAttribute('inputmode'),null); E("setInputMode('game')");
+  });
   console.log(`\npass ${pass} / fail ${fail}`); process.exit(fail?1:0);
 })().catch(e=>{ console.error(e); process.exit(2); });

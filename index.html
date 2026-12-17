@@ -25,7 +25,7 @@
 <style>
   :root{
     --green:#0f5132; --green2:#157347; --felt:#0b3d27;
-    --bg:#f1f4f3; --card:#ffffff; --ink:#1c2624; --muted:#6b7b76;
+    --bg:#f1f4f3; --card:#ffffff; --ink:#1c2624; --muted:#5f6f6a; /* 薄い背景でも文字のコントラスト4.5:1以上 */
     --line:#e2e8e5; --accent:#c8a24a;
     --pos:#1d7a4d; --neg:#c0392b; --r1:#c8a24a; --r2:#5b8def; --r3:#7a8a86; --r4:#c0566b;
     --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.05);
@@ -252,6 +252,7 @@
   button.ghost:active{background:#e2e8e5;}
   :focus-visible{outline:2px solid var(--green2);outline-offset:1px;}
   .daycard .dayd summary::-webkit-details-marker{display:none;}
+  .daycard .dayd summary{list-style:none;} /* Chrome/Android で ▸ が二重に出ていた */
   .daycard .dayd summary::before{content:'▸ ';font-size:10px;}
   .daycard .dayd[open] summary::before{content:'▾ ';}
 </style>
@@ -752,7 +753,7 @@ function recalc(){
   const allScored=seats.every(x=>x.finalScore!==null&&!isNaN(x.finalScore));
   renderTobiSection(seats,allScored);
   const body=$('calcTable').querySelector('tbody'), checks=$('calcChecks');
-  if(!allScored){ body.innerHTML='<tr><td colspan="7" style="text-align:center;color:#6b7b76;padding:14px;">持ち点を入力すると自動計算します</td></tr>'; checks.innerHTML=''; updateSaveBtn(seats,false); return; }
+  if(!allScored){ body.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:14px;">持ち点を入力すると自動計算します</td></tr>'; checks.innerHTML=''; updateSaveBtn(seats,false); return; }
   const tobi=currentTobi(seats);
   const res=computeSettlement(seats.map(x=>({finalScore:x.finalScore,yakitori:x.yakitori})), engineSettings(seats.length,tobi,currentRate()));
   let html='<tr><th>着</th><th class="name">名前</th><th>素点</th><th>ｳﾏｵｶ</th><th>ﾄﾋﾞ/焼</th><th>ﾎﾟｲﾝﾄ</th><th>金額</th></tr>';
@@ -765,7 +766,7 @@ function recalc(){
   body.innerHTML=html;
   const vs=validateScoreSum(seats.map(x=>({finalScore:x.finalScore})));
   const ptsSum=res.reduce((a,r)=>a+r.finalPts,0);
-  checks.innerHTML=`<span class="badge ${vs.ok?'ok':'ng'}">持ち点合計 ${vs.sum.toLocaleString()} ${vs.ok?'✓':'(規定'+vs.expected.toLocaleString()+')'}</span>`+
+  checks.innerHTML=`<span class="badge ${vs.ok?'ok':'ng'}">持ち点合計 ${vs.sum.toLocaleString()} ${vs.ok?'✓':'(規定'+vs.expected.toLocaleString()+'・'+(vs.diff>0?'+':'')+vs.diff.toLocaleString()+'点)'}</span>`+
     `<span class="badge ${Math.abs(ptsSum)<0.05?'ok':'ng'}">ポイント合計 ${fmtPts(ptsSum)}</span>`;
   updateSaveBtn(seats,true);
 }
@@ -840,7 +841,7 @@ function renderChipForm(){
   const others=sortedActiveMembers().filter(m=>chipParticipants.indexOf(m.id)<0);
   const addSel=`<select id="chipAdd" onchange="addChipParticipant(this.value)" style="margin-top:10px;"><option value="">＋ 参加者を追加…</option>${others.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select>`;
   if(mem.length===0){ grid.innerHTML=`<div class="empty" style="padding:14px 8px;">この日の参加者がいません。<br>先に対局を入力するか、下から参加者を追加してください。</div>`+addSel; $('chipChecks').innerHTML=''; $('saveChipBtn').disabled=true; return; }
-  grid.innerHTML=mem.map(m=>`<div class="chip-item"><div class="nm">${escapeHtml(m.name)} <button class="chip-x" title="参加者から外す" onclick="removeChipParticipant('${m.id}')">×</button></div><input id="chip-m-${m.id}" type="number" inputmode="numeric" placeholder="0" oninput="onChipInput('${m.id}')"><button class="btn ghost mini chip-bal" id="chip-b-${m.id}" title="この人を「残り自動」にする" onclick="toggleChipBalancer('${m.id}')">⚖</button><div class="yen" id="chip-y-${m.id}">¥0</div></div>`).join('')+addSel;
+  grid.innerHTML=mem.map(m=>`<div class="chip-item"><div class="nm">${escapeHtml(m.name)} <button class="chip-x" title="参加者から外す" onclick="removeChipParticipant('${m.id}')">×</button></div><input id="chip-m-${m.id}" type="number" placeholder="0" aria-label="${escapeHtml(m.name)}のチップ枚数（払った分はマイナス）" oninput="onChipInput('${m.id}')"><button class="btn ghost mini chip-bal" id="chip-b-${m.id}" title="この人を「残り自動」にする" onclick="toggleChipBalancer('${m.id}')">⚖</button><div class="yen" id="chip-y-${m.id}">¥0</div></div>`).join('')+addSel;
   recalcChips();
 }
 function onChipInput(id){ if(id===chipDerived)return; recalcChips(); }
@@ -930,9 +931,10 @@ function whoAmI(){ return profile.memberId||''; }
 function requirePin(){ if(!profile.pin) return true; const v=prompt('PINを入力してください（削除・編集の保護）'); return v===profile.pin; }
 
 /* ===== ダッシュボード ===== */
-let boardSort={key:'money',dir:-1};
+let boardSort={key:'money',dir:-1}; let sortFocusKey=null;
 function setPeriod(p){ period=p; document.querySelectorAll('#periodSeg button,#aPeriodSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===p)); renderDashboard(); renderAnalysis(); }
-function sortBoard(k){ if(boardSort.key===k)boardSort.dir*=-1; else boardSort={key:k,dir:-1}; renderDashboard(); }
+/* 初回タップの並び順：平均着順・ラス率・名前は小さい順（良い順）、それ以外は大きい順 */
+function sortBoard(k){ if(boardSort.key===k)boardSort.dir*=-1; else boardSort={key:k,dir:(k==='avg'||k==='last'||k==='name')?1:-1}; renderDashboard(); }
 function renderDashboard(){
   const stats=computeStats(); const tbl=$('boardTable');
   if(stats.length===0){ tbl.innerHTML='<tr><td style="padding:26px 10px;text-align:center;color:var(--muted);font-size:13.5px;">🀄 まだ成績がありません<br>「入力」から対局を保存しましょう</td></tr>'; destroyChart('moneyChart'); destroyChart('rankChart'); destroyChart('transChart'); $('moneyChartCard').style.display='none'; $('rankChartCard').style.display='none'; $('transChartCard').style.display='none'; return; }
@@ -946,7 +948,10 @@ function renderDashboard(){
     const isMe=s.id===whoAmI();
     html+=`<tr class="clickable ${isMe?'me-row':''}" onclick="showMemberDetail('${s.id}')"><td class="name">${medal?'<span class="medal">'+medal+'</span> ':''}${escapeHtml(s.name)}${isMe?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</td><td>${s.games}</td><td>${s.games?(s.rankSum/s.games).toFixed(2):'-'}</td><td>${s.games?pct(s.top/s.games):'-'}</td><td>${s.games?pct(s.last/s.games):'-'}</td><td class="${clsPN(s.pts)}">${fmtPts(s.pts)}</td><td class="${clsPN(s.chips)}">${s.chips>0?'+':''}${s.chips}</td><td class="${clsPN(s.money)}">${fmtSignYen(s.money)}</td></tr>`;
   });
-  tbl.innerHTML=html; drawMoneyChart(stats); drawRankChart(stats.filter(s=>s.games>0)); drawTransitionChart();
+  tbl.innerHTML=html;
+  /* 並べ替えの見出しをキーボード・読み上げでも操作できるようにする */
+  tbl.querySelectorAll('th[onclick]').forEach(th=>{ th.tabIndex=0; const k2=(th.getAttribute('onclick').match(/sortBoard\('(\w+)'\)/)||[])[1]; if(k2===boardSort.key)th.setAttribute('aria-sort',boardSort.dir<0?'descending':'ascending'); th.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); sortFocusKey=k2; th.click(); } }; if(sortFocusKey&&k2===sortFocusKey){ sortFocusKey=null; th.focus(); } });
+  drawMoneyChart(stats); drawRankChart(stats.filter(s=>s.games>0)); drawTransitionChart();
 }
 function showMemberDetail(id){
   const s=computeStats().find(x=>x.id===id); if(!s)return;
@@ -957,7 +962,7 @@ function showMemberDetail(id){
   const ss=seatStats(G,id).filter(x=>x.games>0);
   const stk=streaks(G,id), bw=bestWorst(G,C,id), rf=recentForm(G,id), at=(attendance(G).per[id]||{played:0,rate:0}), tt=titles(G,C,id);
   const seatHtml=ss.map(x=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line);"><span>${x.wind}家</span><span>${x.games}局・平均${x.avgRank.toFixed(2)}・<span class="${clsPN(x.money)}">${fmtSignYen(x.money)}</span></span></div>`).join('')||'<span class="sub">データなし</span>';
-  const fb=rf.label==='好調'?'#1d7a4d':rf.label==='不調'?'#c0392b':'#6b7b76';
+  const fb=rf.label==='好調'?'#1d7a4d':rf.label==='不調'?'#c0392b':'#5f6f6a';
   const extra=`${tt.length?'<div style="margin-top:14px;">'+tt.map(t=>`<span class="chip-badge">${escapeHtml(t)}</span>`).join('')+'</div>':''}
     <div class="kv" style="margin-top:12px;">
       <div class="box"><div class="lab">調子（直近${rf.n||0}戦）</div><div class="val" style="font-size:16px;color:${fb};">${rf.label}</div></div>
@@ -1031,7 +1036,7 @@ function renderAnalysis(){
   let h='';
   const ma=monthlyAwards(G,C); const months=Object.keys(ma).sort().reverse();
   if(months.length){ h+='<div class="card"><h2><span class="ico">🏅</span>月間 MVP / ラス王</h2>';
-    months.forEach(mo=>{ const a=ma[mo]; h+=`<div class="award"><div class="ic" style="background:#fbeccb;color:#9a6a00;">M</div><div style="flex:1;"><b>${mo}</b>　MVP: ${a.mvpId?escapeHtml(memberName(a.mvpId)):'-'} <span class="${clsPN(a.mvpMoney)}">${fmtSignYen(a.mvpMoney||0)}</span><br><span class="sub">ラス王: ${a.lasKingId?escapeHtml(memberName(a.lasKingId)):'-'}（${a.lasts}回）</span></div></div>`; });
+    months.forEach(mo=>{ const a=ma[mo]; h+=`<div class="award"><div class="ic" style="background:#fbeccb;color:#9a6a00;">M</div><div style="flex:1;"><b>${mo}</b>　MVP: ${a.mvpId?escapeHtml(memberName(a.mvpId)):'-'} <span class="${clsPN(a.mvpMoney)}">${fmtSignYen(a.mvpMoney||0)}</span><br><span class="sub">ラス王: ${a.lasKingId?escapeHtml(memberName(a.lasKingId))+'（'+a.lasts+'回）':'なし'}</span></div></div>`; });
     h+='</div>'; }
   const dc=dailyChampions(G,C);
   if(dc.length){ h+='<div class="card"><h2><span class="ico">📅</span>日別 優勝者</h2>';
@@ -1074,7 +1079,7 @@ function gameCardHtml(it){
   const ranked=[...it.results].sort((a,b)=>a.rank-b.rank);
   const yk=(it.yakuman||[]).map(y=>y.memberId);
   const rows=ranked.map(r=>{ let mk=''; if(r.tobi&&r.tobi!==0)mk+='<span class="mk t">飛</span>'; if(r.yakitori)mk+='<span class="mk y">焼</span>'; if(yk.indexOf(r.memberId)>=0)mk+='<span class="mk" style="background:#fbeccb;color:#9a6a00;">役</span>';
-    return `<div class="gp"><span class="rk rk${r.rank}">${r.rank}</span><span class="pname">${escapeHtml(r.name)}${mk}</span><span style="text-align:right;color:#6b7b76;">${r.finalScore.toLocaleString()}</span><span style="text-align:right;" class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</span><span style="text-align:right;" class="${clsPN(r.money)}">${fmtSignYen(r.money)}</span></div>`; }).join('');
+    return `<div class="gp"><span class="rk rk${r.rank}">${r.rank}</span><span class="pname">${escapeHtml(r.name)}${mk}</span><span style="text-align:right;color:var(--muted);">${r.finalScore.toLocaleString()}</span><span style="text-align:right;" class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</span><span style="text-align:right;" class="${clsPN(r.money)}">${fmtSignYen(r.money)}</span></div>`; }).join('');
   return `<div class="game"><div class="gh"><span class="date"><span class="pill">${it.playerCount}人</span>${it.yenPerPoint!=null?' <span class="pill">'+it.yenPerPoint+'円</span>':''}${it.recordedBy?' <span class="sub">記録:'+escapeHtml(memberName(it.recordedBy))+'</span>':''}</span><span class="btnrow"><button class="btn ghost mini" onclick="loadGameToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteGame('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
 }
 function chipCardHtml(it){
@@ -1082,10 +1087,13 @@ function chipCardHtml(it){
   const rows=sorted.map(e=>`<div class="gp c"><span class="pname">${escapeHtml(e.name)}</span><span style="text-align:right;" class="${clsPN(e.chips)}">${e.chips>0?'+':''}${e.chips}枚</span><span style="text-align:right;" class="${clsPN(e.money)}">${fmtSignYen(e.money)}</span></div>`).join('');
   return `<div class="game chip"><div class="gh"><span class="date"><span class="pill c">チップ集計</span></span><span class="btnrow"><button class="btn ghost mini" onclick="loadChipToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteChip('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
 }
+/* 履歴は新しい順に20日分ずつ表示（記録が増えても画面が重くならないように） */
+const HISTORY_PAGE=20; let historyLimit=HISTORY_PAGE;
 function renderHistory(){
   const list=$('historyList');
   if(state.games.length===0 && state.chips.length===0){ list.innerHTML='<div class="empty"><div class="big">📜</div>まだ記録がありません</div>'; return; }
-  const dates=[...new Set([...state.games.map(g=>g.date),...state.chips.map(c=>c.date)])].sort().reverse();
+  const allDates=[...new Set([...state.games.map(g=>g.date),...state.chips.map(c=>c.date)])].sort().reverse();
+  const dates=allDates.slice(0,historyLimit), rest=allDates.length-dates.length;
   const dm=dayMoney(state.games,state.chips);
   list.innerHTML=dates.map((date,di)=>{
     const dg=state.games.filter(g=>g.date===date).sort((a,b)=>a.createdAt-b.createdAt);
@@ -1104,7 +1112,7 @@ function renderHistory(){
       <div class="settle"><div class="sttl">💴 当日の精算（誰が誰に払う）</div>${trHtml}</div>
       <details class="dayd"><summary>半荘の明細を見る（${dg.length}）</summary><div style="margin-top:8px;">${details}</div></details>
     </div>`;
-  }).join('');
+  }).join('')+(rest>0?`<button class="btn ghost" style="width:100%;" onclick="historyLimit+=HISTORY_PAGE;renderHistory();">さらに表示（残り${rest}日）</button>`:'');
 }
 async function deleteGame(id){ if(!requirePin())return; if(!confirm('この対局を削除しますか？'))return; await removeGame(id); renderHistory(); toast('削除しました'); }
 async function deleteChip(id){ if(!requirePin())return; if(!confirm('このチップ集計を削除しますか？'))return; await removeChip(id); renderHistory(); toast('削除しました'); }
