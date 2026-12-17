@@ -176,5 +176,17 @@ const sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
     const row=lines.find(l=>l.includes('SUM')); ok(row.includes("'=SUM(A1)"),row); ok(row.includes(',-12.5,-625,'),'負の数値はそのまま');
     ok(lines.some(l=>l.includes('"a,b"')),'クォート'); ok(lines.some(l=>l.includes('飛んだ'))&&lines.some(l=>l.includes('飛ばした')));
   });
+  t('設定：ウマの合計が0でなければ保存しない',()=>{
+    E('fillSettingsForm()'); const d=w.document; const before=JSON.stringify(E('state.settings.uma4'));
+    d.getElementById('uma4-0').value='30'; E('saveSettingsFromForm()');
+    eq(JSON.stringify(E('state.settings.uma4')),before); E('fillSettingsForm()');
+  });
+  t('持ち点合計がずれた半荘は、共有中は保存しない',()=>{
+    E('cancelEdit()'); E('refreshSeatMembers()'); const d=w.document; ['m1','m2','m3','m6'].forEach((id,i)=>d.getElementById('seat-m-'+i).value=id); E('onSeatMemberChange()');
+    [40000,30000,20000,9000].forEach((v,i)=>E(`setSeatScore(${i},'${v}')`));
+    const n=E('state.games.length'); let alerted=0; w.alert=()=>{alerted++;};
+    E("mode='cloud'"); E('saveGame()'); E("mode='local'");
+    eq(E('state.games.length'),n); eq(alerted,1); w.alert=()=>{}; E('cancelEdit()');
+  });
   console.log(`\npass ${pass} / fail ${fail}`); process.exit(fail?1:0);
 })().catch(e=>{ console.error(e); process.exit(2); });

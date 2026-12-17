@@ -785,7 +785,11 @@ async function saveGame(){
   if(new Set(ids).size!==ids.length){ toast('同じメンバーが重複しています'); return; }
   if(seats.some(x=>x.finalScore===null||isNaN(x.finalScore))){ toast('持ち点を入力してください'); return; }
   const vs=validateScoreSum(seats.map(x=>({finalScore:x.finalScore})));
-  if(!vs.ok && !confirm(`持ち点合計 ${vs.sum.toLocaleString()} が規定 ${vs.expected.toLocaleString()} と違います。保存しますか？`)) return;
+  if(!vs.ok){
+    /* 合計が合わないとポイントが±0にならず、共有中はセキュリティルールで拒否される（保存したように見えて消える）ため止める */
+    if(mode==='cloud'){ alert(`持ち点合計 ${vs.sum.toLocaleString()} が規定 ${vs.expected.toLocaleString()} と ${(vs.diff>0?'+':'')+vs.diff.toLocaleString()} 点ずれています。\n共有中は合計が合わないと保存できません。点数を見直してください。`); return; }
+    if(!confirm(`持ち点合計 ${vs.sum.toLocaleString()} が規定 ${vs.expected.toLocaleString()} と違います。保存しますか？\n（ポイントの合計が±0になりません。あとでクラウド共有に移すとき、この半荘は取り込めません）`)) return;
+  }
   const tobi=currentTobi(seats);
   const res=computeSettlement(seats.map(x=>({finalScore:x.finalScore,yakitori:x.yakitori})), engineSettings(seats.length,tobi,currentRate()));
   const game={ id:editingGameId||uid(), type:'game',
@@ -1154,6 +1158,9 @@ async function saveSettingsFromForm(){
   s.omitScoreZeros=$('set-omit')?$('set-omit').checked:true;
   s.uma4=[0,1,2,3].map(i=>parseFloat($('uma4-'+i).value)||0);
   s.uma3=[0,1,2].map(i=>parseFloat($('uma3-'+i).value)||0);
+  /* ウマの合計が0でないと半荘のポイントが±0にならない（共有中は保存が拒否される）ため止める */
+  const u4=round1(s.uma4.reduce((a,b)=>a+b,0)), u3=round1(s.uma3.reduce((a,b)=>a+b,0));
+  if(u4!==0||u3!==0){ toast('ウマの合計を0にしてください（'+(u4!==0?'4人: '+fmtPts(u4):'3人: '+fmtPts(u3))+'）'); return; }
   await saveSettings(s); toast('設定を保存しました'); recalc();
 }
 function saveProfileFromForm(){ const mid=$('profMember').value; const pin=$('profPin').value.trim(); saveProfile({memberId:mid||'',pin:pin||''}); updateMeBadge(); renderAll(); toast('プロフィールを保存しました'); }
