@@ -167,5 +167,14 @@ const sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
     E('refreshAutoDate()');
     eq(d.getElementById('gameDate').value,E('defaultPlayDate()')); eq(d.getElementById('chipDate').value,'1999-12-31');
   });
+  t('CSV：BOM付き・1行1人・数式に見える名前は無害化・カンマはクォート',()=>{
+    st.members.push({id:'m5',name:'=SUM(A1)',active:true},{id:'m6',name:'a,b',active:true});
+    st.games.push({id:'gc',type:'game',date:'2026-01-03',playerCount:3,createdAt:9,tobi:[{busted:2,buster:0}],yenPerPoint:50,yakuman:[],
+      results:[{memberId:'m5',name:'x',finalScore:52000,yakitori:false,rank:1,finalPts:-12.5,money:-625},{memberId:'m6',name:'x',finalScore:38000,yakitori:true,rank:2,finalPts:0,money:0},{memberId:'m1',name:'x',finalScore:-1000,yakitori:false,rank:3,finalPts:12.5,money:625}]});
+    const csv=E('buildCSV()'); const lines=csv.split('\r\n');
+    ok(csv.charCodeAt(0)===0xfeff,'BOM');
+    const row=lines.find(l=>l.includes('SUM')); ok(row.includes("'=SUM(A1)"),row); ok(row.includes(',-12.5,-625,'),'負の数値はそのまま');
+    ok(lines.some(l=>l.includes('"a,b"')),'クォート'); ok(lines.some(l=>l.includes('飛んだ'))&&lines.some(l=>l.includes('飛ばした')));
+  });
   console.log(`\npass ${pass} / fail ${fail}`); process.exit(fail?1:0);
 })().catch(e=>{ console.error(e); process.exit(2); });

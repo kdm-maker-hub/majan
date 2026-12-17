@@ -489,6 +489,7 @@
           <button class="btn ghost mini" onclick="exportJSON()">バックアップ書き出し</button>
           <button class="btn ghost mini" onclick="document.getElementById('importFile').click()">読み込み</button>
         </div>
+        <button class="btn ghost mini" style="margin-top:10px;width:100%;" onclick="exportCSV()">📄 表計算用に書き出し（CSV・Excel/スプレッドシートで開けます）</button>
         <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importJSON(event)">
         <button class="btn ghost mini" style="margin-top:10px;width:100%;" onclick="generateSampleData()">🧪 サンプル投入（動作確認用・約20日/100半荘）</button>
         <button class="btn danger mini" style="margin-top:10px;width:100%;" onclick="clearAll()">全データを消去</button>
@@ -1160,6 +1161,19 @@ function updateMeBadge(){ const el=$('meBadge'); if(!el)return; const nm=whoAmI(
 
 /* ===== データ管理 ===== */
 function exportJSON(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mahjong-backup-'+localDateStr()+'.json'; a.click(); }
+/* CSV：1行＝1人×1半荘（チップは1人×1日）。Excel で文字化けしないよう BOM を付ける */
+function csvCell(v){ let x=v==null?'':String(v); if(typeof v==='string'&&/^[=+\-@\t\r]/.test(x))x="'"+x; /* 数式として実行されないように */ return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x; }
+function buildCSV(){
+  const rows=[['種別','日付','人数','席','名前','最終持ち点','着順','ポイント','金額(円)','焼き鳥','飛び','レート(円/1000点)','チップ枚数']];
+  [...state.games].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.createdAt-b.createdAt).forEach(g=>g.results.forEach((r,i)=>{
+    const tb=(g.tobi||[]).some(t=>t.busted===i)?'飛んだ':(g.tobi||[]).some(t=>t.buster===i)?'飛ばした':'';
+    rows.push(['半荘',g.date,g.playerCount,WINDS[i]||'',resultLabel(r),r.finalScore,r.rank,r.finalPts,r.money,r.yakitori?'焼き鳥':'',tb,g.yenPerPoint!=null?g.yenPerPoint:'','']); }));
+  [...state.chips].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(c=>c.entries.forEach(e=>{
+    rows.push(['チップ',c.date,'','',resultLabel(e),'','','',e.money,'','','',e.chips]); }));
+  return '\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+function resultLabel(r){ const m=state.members.find(x=>x.id===r.memberId); return m?m.name:(r.name||'(削除)'); }
+function exportCSV(){ if(!state.games.length&&!state.chips.length){ toast('書き出す記録がありません'); return; } const blob=new Blob([buildCSV()],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mahjong-results-'+localDateStr()+'.csv'; a.click(); toast('CSVを書き出しました'); }
 function importJSON(ev){
   const f=ev.target.files[0]; if(!f)return; const rd=new FileReader();
   rd.onload=async()=>{ try{
