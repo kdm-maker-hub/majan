@@ -13,7 +13,7 @@ const sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
 (async()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').replace(/<script[^>]+src=[^>]+><\/script>/g,'');
   const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://localhost/',pretendToBeVisual:true});
-  const w=dom.window; w.confirm=()=>true; w.alert=()=>{}; w.prompt=()=>null; w.scrollTo=()=>{};
+  const w=dom.window; w.confirm=()=>true; w.alert=()=>{}; w.prompt=()=>null; w.scrollTo=()=>{}; w.scrollBy=()=>{};
   await new Promise(r=>setTimeout(r,300));
   const E=s=>w.eval(s);
   const calc=E('computeSettlement');

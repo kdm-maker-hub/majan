@@ -7,7 +7,7 @@ const ROOM='AbCdEfGhJkMnPqRs2345';
 (async()=>{
   const html=fs.readFileSync('index.html','utf8').replace(/<script[^>]+src=[^>]+><\/script>/g,'');
   const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://localhost/',pretendToBeVisual:true});
-  const w=dom.window; w.confirm=()=>true; w.alert=()=>{}; w.scrollTo=()=>{};
+  const w=dom.window; w.confirm=()=>true; w.alert=()=>{}; w.scrollTo=()=>{}; w.scrollBy=()=>{};
   await new Promise(r=>setTimeout(r,300));
   const S=w.eval('state');
   await w.eval('generateSampleData()');
