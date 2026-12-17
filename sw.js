@@ -5,7 +5,7 @@
  * - Firestore / 認証の通信には触らない（データの同期は Firebase 側のオフライン機能に任せる）
  * 版を上げるときは CACHE の番号を変える（古い保存分は activate で消える）
  */
-const CACHE = 'majan-v2.8';
+const CACHE = 'majan-v2.9';
 const CORE = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'www.gstatic.com'];

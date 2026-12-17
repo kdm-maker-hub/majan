@@ -199,6 +199,9 @@
   .glist{display:flex;flex-direction:column;gap:4px;}
   .gp{display:grid;grid-template-columns:22px 1fr 60px 48px 70px;gap:6px;align-items:center;font-size:12.5px;}
   .gp.c{grid-template-columns:1fr 70px 80px;}
+  body.nomoney .money-only{display:none!important;}
+  body.nomoney .gp{grid-template-columns:22px 1fr 60px 48px;}
+  body.nomoney .gp.c{grid-template-columns:1fr 70px;}
   .gp .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
   .mlist{display:flex;flex-direction:column;gap:8px;}
@@ -303,7 +306,7 @@
           <div class="sub" style="margin-top:8px;">※飛んだ人はマイナスのまま入力。「焼鳥」は和了が一度も無かった人にチェック。</div>
           <div class="tobi-box" id="tobiBox"></div>
 
-          <div class="rate-row">
+          <div class="rate-row money-only">
             <label class="fld" style="margin:0;flex:0 0 auto;">レート</label>
             <input type="number" id="gameRate" step="10" oninput="recalc()" style="flex:0 0 90px;text-align:right;">
             <span class="sub" style="flex:0 0 auto;">円/1000点</span>
@@ -357,11 +360,11 @@
         <div class="sub" style="margin-top:8px;">行をタップで詳細・見出しで並べ替え</div>
       </div>
       <div class="card" id="moneyChartCard">
-        <h2><span class="ico">💴</span>累計収支（円・ポイント＋チップ）</h2>
+        <h2><span class="ico">💴</span><span id="moneyChartTitle">累計収支（円・ポイント＋チップ）</span></h2>
         <div class="chartwrap"><canvas id="moneyChart"></canvas></div>
       </div>
       <div class="card" id="transChartCard">
-        <h2><span class="ico">📈</span>収支の推移（対局ごとの累積・ポイント）</h2>
+        <h2><span class="ico">📈</span><span id="transChartTitle">収支の推移（対局ごとの累積）</span></h2>
         <div class="chartwrap" style="height:260px;"><canvas id="transChart"></canvas></div>
       </div>
       <div class="card" id="rankChartCard">
@@ -445,9 +448,10 @@
         </div>
         <div class="set-row"><div class="k">飛び賞<small>飛んだ人→飛ばした人（ポイント）</small></div><div class="v"><input type="number" id="set-tobi" step="1"></div></div>
         <div class="set-row"><div class="k">焼き鳥<small>該当者が支払い、他で山分け（ポイント）</small></div><div class="v"><input type="number" id="set-yaki" step="1"></div></div>
-        <div class="set-row"><div class="k">レート<small>1,000点＝何円</small></div><div class="v"><input type="number" id="set-yenpt" step="10"></div></div>
-        <div class="set-row"><div class="k">金額の端数丸め<small>ポイント×レートの金額を丸める（差額はトップ調整）</small></div><div class="v"><select id="set-round"><option value="1">なし（1円）</option><option value="10">10円単位</option><option value="100">100円単位</option></select></div></div>
-        <div class="set-row"><div class="k">チップ単価<small>チップ1枚＝何円</small></div><div class="v"><input type="number" id="set-yenchip" step="50"></div></div>
+        <div class="set-row"><div class="k">金額（円）の精算を使う<small>オフにすると、成績・履歴はポイントだけで表示します（記録は消えません）</small></div><div class="v" style="flex:0 0 auto;"><input type="checkbox" id="set-money" style="width:24px;height:24px;accent-color:var(--green);"></div></div>
+        <div class="set-row money-only"><div class="k">レート<small>1,000点＝何円</small></div><div class="v"><input type="number" id="set-yenpt" step="10"></div></div>
+        <div class="set-row money-only"><div class="k">金額の端数丸め<small>ポイント×レートの金額を丸める（差額はトップ調整）</small></div><div class="v"><select id="set-round"><option value="1">なし（1円）</option><option value="10">10円単位</option><option value="100">100円単位</option></select></div></div>
+        <div class="set-row money-only"><div class="k">チップ単価<small>チップ1枚＝何円</small></div><div class="v"><input type="number" id="set-yenchip" step="50"></div></div>
         <button class="btn primary" style="margin-top:14px;" onclick="saveSettingsFromForm()">設定を保存</button>
         <details class="help"><summary>計算方法について</summary><div>
           （最終持ち点−返し点）÷1000＝素点。素点＋着順ウマ＋（1着のみオカ）＋飛び賞＋焼き鳥＝最終ポイント（合計±0）。<br>
@@ -494,7 +498,7 @@
         <button class="btn danger mini" style="margin-top:10px;width:100%;" onclick="clearAll()">全データを消去</button>
         <div id="trashBox"></div>
       </div>
-      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.8</div>
+      <div class="sub" style="text-align:center;padding:6px 0 4px;">麻雀成績管理アプリ • v2.9</div>
     </section>
   </main>
 </div>
@@ -540,6 +544,7 @@ const DEFAULT_SETTINGS = {
   tobiBonus:10, yakitoriPenalty:30,
   yenPerPoint:50, yenPerChip:100,
   moneyRound:1,
+  showMoney:true,   /* false：金額（円）を使わずポイントだけで表示（有料版の新しい部屋はこちらを既定にする） */
   omitScoreZeros:true
 };
 const WINDS=['東','南','西','北'], WIND_CLASS=['w-e','w-s','w-w','w-n'];
@@ -597,6 +602,12 @@ function fmtPts(x){ const v=round1(x); const a=Math.abs(v); const s=Number.isInt
 function fmtSignYen(x){ const v=Math.round(x); return (v>0?'+':v<0?'−':'')+'¥'+Math.abs(v).toLocaleString('ja-JP'); }
 function pct(x){ return (x*100).toFixed(1)+'%'; }
 function clsPN(x){ return x>0?'pos':x<0?'neg':''; }
+/* 金額表示のオン・オフ。オフのときは集計の「収支」をポイントで代用し、チップは枚数だけ表示する */
+function moneyOn(){ return state.settings.showMoney!==false; }
+function rv(r){ return moneyOn()?(r.money||0):(r.finalPts||0); }
+function cv(e){ return moneyOn()?(e.money||0):0; }
+function fmtVal(x){ return moneyOn()?fmtSignYen(x):fmtPts(x)+'pt'; }
+function applyMoneyMode(){ const on=moneyOn(); document.body.classList.toggle('nomoney',!on); const a=$('moneyChartTitle'),b=$('transChartTitle'); if(a)a.textContent=on?'累計収支（円・ポイント＋チップ）':'累計ポイント'; if(b)b.textContent=on?'収支の推移（対局ごとの累積）':'ポイントの推移（対局ごとの累積）'; }
 function memberName(id){ const m=state.members.find(m=>m.id===id); return m?m.name:'(削除)'; }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1900); }
@@ -731,12 +742,12 @@ function recalc(){
   if(!allScored){ body.innerHTML='<tr><td colspan="7" style="text-align:center;color:#6b7b76;padding:14px;">持ち点を入力すると自動計算します</td></tr>'; checks.innerHTML=''; updateSaveBtn(seats,false); return; }
   const tobi=currentTobi(seats);
   const res=computeSettlement(seats.map(x=>({finalScore:x.finalScore,yakitori:x.yakitori})), engineSettings(seats.length,tobi,currentRate()));
-  let html='<tr><th>着</th><th class="name">名前</th><th>素点</th><th>ｳﾏｵｶ</th><th>ﾄﾋﾞ/焼</th><th>ﾎﾟｲﾝﾄ</th><th>金額</th></tr>';
+  let html='<tr><th>着</th><th class="name">名前</th><th>素点</th><th>ｳﾏｵｶ</th><th>ﾄﾋﾞ/焼</th><th>ﾎﾟｲﾝﾄ</th>'+(moneyOn()?'<th>金額</th>':'')+'</tr>';
   res.forEach((r,i)=>{
     const nm=seats[i].memberId?memberName(seats[i].memberId):WINDS[i]+'家';
     const adj=r.uma+r.oka; const ty=r.tobi+r.yaki;
     let mk=''; if(r.tobi!==0)mk+=`<span class="mk t">飛${r.tobi>0?'+':''}${r.tobi}</span>`; if(r.yaki!==0)mk+=`<span class="mk y">焼${r.yaki>0?'+':''}${r.yaki}</span>`;
-    html+=`<tr><td><span class="rk rk${r.rank}">${r.rank}</span></td><td class="name">${escapeHtml(nm)}${mk}</td><td>${fmtPts(r.base)}</td><td>${(adj>0?'+':'')+adj}</td><td>${ty?((ty>0?'+':'')+ty):'-'}</td><td class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</td><td class="${clsPN(r.money)}">${fmtSignYen(r.money)}</td></tr>`;
+    html+=`<tr><td><span class="rk rk${r.rank}">${r.rank}</span></td><td class="name">${escapeHtml(nm)}${mk}</td><td>${fmtPts(r.base)}</td><td>${(adj>0?'+':'')+adj}</td><td>${ty?((ty>0?'+':'')+ty):'-'}</td><td class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</td>${moneyOn()?`<td class="${clsPN(r.money)}">${fmtSignYen(r.money)}</td>`:''}</tr>`;
   });
   body.innerHTML=html;
   const vs=validateScoreSum(seats.map(x=>({finalScore:x.finalScore})));
@@ -808,7 +819,7 @@ function renderChipForm(){
   const others=sortedActiveMembers().filter(m=>chipParticipants.indexOf(m.id)<0);
   const addSel=`<select id="chipAdd" onchange="addChipParticipant(this.value)" style="margin-top:10px;"><option value="">＋ 参加者を追加…</option>${others.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select>`;
   if(mem.length===0){ grid.innerHTML=`<div class="empty" style="padding:14px 8px;">この日の参加者がいません。<br>先に対局を入力するか、下から参加者を追加してください。</div>`+addSel; $('chipChecks').innerHTML=''; $('saveChipBtn').disabled=true; return; }
-  grid.innerHTML=mem.map(m=>`<div class="chip-item"><div class="nm">${escapeHtml(m.name)} <button class="chip-x" title="参加者から外す" onclick="removeChipParticipant('${m.id}')">×</button></div><input id="chip-m-${m.id}" type="number" inputmode="numeric" placeholder="0" oninput="onChipInput('${m.id}')"><button class="btn ghost mini chip-bal" id="chip-b-${m.id}" title="この人を「残り自動」にする" onclick="toggleChipBalancer('${m.id}')">⚖</button><div class="yen" id="chip-y-${m.id}">¥0</div></div>`).join('')+addSel;
+  grid.innerHTML=mem.map(m=>`<div class="chip-item"><div class="nm">${escapeHtml(m.name)} <button class="chip-x" title="参加者から外す" onclick="removeChipParticipant('${m.id}')">×</button></div><input id="chip-m-${m.id}" type="number" inputmode="numeric" placeholder="0" oninput="onChipInput('${m.id}')"><button class="btn ghost mini chip-bal" id="chip-b-${m.id}" title="この人を「残り自動」にする" onclick="toggleChipBalancer('${m.id}')">⚖</button><div class="yen money-only" id="chip-y-${m.id}">¥0</div></div>`).join('')+addSel;
   recalcChips();
 }
 function onChipInput(id){ if(id===chipDerived)return; recalcChips(); }
@@ -870,18 +881,18 @@ function computeStats(){
     (g.tobi||[]).forEach(t=>{ const b=g.results[t.busted],w=g.results[t.buster]; if(b&&st[b.memberId])st[b.memberId].tobiBust++; if(w&&st[w.memberId])st[w.memberId].tobiWin++; });
   });
   state.chips.filter(c=>inPeriod(c.date)).forEach(c=>{ c.entries.forEach(e=>{ const s=st[e.memberId]; if(!s)return; s.chips+=e.chips; s.chipMoney+=e.money; }); });
-  return Object.values(st).map(s=>({...s,money:s.pointMoney+s.chipMoney})).filter(s=>s.games>0||s.chips!==0||s.chipMoney!==0);
+  return Object.values(st).map(s=>({...s,money:moneyOn()?s.pointMoney+s.chipMoney:round1(s.pts)})).filter(s=>s.games>0||s.chips!==0||s.chipMoney!==0);
 }
 
 /* ===== 分析エンジン（既存データから算出・analytics.jsと同一・Node検証済み） ===== */
 function pGames(){ return state.games.filter(g=>inPeriod(g.date)); }
 function pChips(){ return state.chips.filter(c=>inPeriod(c.date)); }
 function byTime(gs){ return [...gs].sort((a,b)=>a.createdAt-b.createdAt); }
-function seatStats(games,memberId){ const seats=Array.from({length:4},()=>({games:0,rankSum:0,money:0,top:0})); games.forEach(g=>g.results.forEach((r,i)=>{ if(r.memberId===memberId){ const s=seats[i]; s.games++; s.rankSum+=r.rank; s.money+=r.money; if(r.rank===1)s.top++; }})); return seats.map((s,i)=>({wind:WINDS[i],games:s.games,avgRank:s.games?s.rankSum/s.games:null,money:s.money,top:s.top})); }
+function seatStats(games,memberId){ const seats=Array.from({length:4},()=>({games:0,rankSum:0,money:0,top:0})); games.forEach(g=>g.results.forEach((r,i)=>{ if(r.memberId===memberId){ const s=seats[i]; s.games++; s.rankSum+=r.rank; s.money+=rv(r); if(r.rank===1)s.top++; }})); return seats.map((s,i)=>({wind:WINDS[i],games:s.games,avgRank:s.games?s.rankSum/s.games:null,money:s.money,top:s.top})); }
 function rivalry(games){ const m={}; games.forEach(g=>(g.tobi||[]).forEach(t=>{ const b=g.results[t.buster],d=g.results[t.busted]; if(!b||!d)return; m[b.memberId]=m[b.memberId]||{}; m[b.memberId][d.memberId]=(m[b.memberId][d.memberId]||0)+1; })); return m; }
-function dayMoney(games,chips){ const day={}; games.forEach(g=>g.results.forEach(r=>{ day[g.date]=day[g.date]||{}; day[g.date][r.memberId]=(day[g.date][r.memberId]||0)+r.money; })); (chips||[]).forEach(c=>c.entries.forEach(e=>{ day[c.date]=day[c.date]||{}; day[c.date][e.memberId]=(day[c.date][e.memberId]||0)+e.money; })); return day; }
+function dayMoney(games,chips){ const day={}; games.forEach(g=>g.results.forEach(r=>{ day[g.date]=day[g.date]||{}; day[g.date][r.memberId]=(day[g.date][r.memberId]||0)+rv(r); })); (chips||[]).forEach(c=>c.entries.forEach(e=>{ day[c.date]=day[c.date]||{}; day[c.date][e.memberId]=(day[c.date][e.memberId]||0)+cv(e); })); return day; }
 function dailyChampions(games,chips){ const day=dayMoney(games,chips); return Object.keys(day).sort().map(date=>{ let win=null,mx=-Infinity; Object.keys(day[date]).forEach(id=>{ if(day[date][id]>mx){mx=day[date][id];win=id;} }); return {date,winnerId:win,money:mx}; }); }
-function monthlyAwards(games,chips){ const mM={},mL={}; games.forEach(g=>{ const mo=g.date.slice(0,7); g.results.forEach(r=>{ mM[mo]=mM[mo]||{}; mM[mo][r.memberId]=(mM[mo][r.memberId]||0)+r.money; mL[mo]=mL[mo]||{}; if(r.rank===g.playerCount) mL[mo][r.memberId]=(mL[mo][r.memberId]||0)+1; }); }); (chips||[]).forEach(c=>{ const mo=c.date.slice(0,7); c.entries.forEach(e=>{ mM[mo]=mM[mo]||{}; mM[mo][e.memberId]=(mM[mo][e.memberId]||0)+e.money; }); }); const out={}; Object.keys(mM).forEach(mo=>{ let mvp=null,mx=-Infinity; Object.keys(mM[mo]).forEach(id=>{ if(mM[mo][id]>mx){mx=mM[mo][id];mvp=id;} }); let lk=null,ml=0; Object.keys(mL[mo]||{}).forEach(id=>{ if(mL[mo][id]>ml){ml=mL[mo][id];lk=id;} }); out[mo]={mvpId:mvp,mvpMoney:mx,lasKingId:lk,lasts:ml}; }); return out; }
+function monthlyAwards(games,chips){ const mM={},mL={}; games.forEach(g=>{ const mo=g.date.slice(0,7); g.results.forEach(r=>{ mM[mo]=mM[mo]||{}; mM[mo][r.memberId]=(mM[mo][r.memberId]||0)+rv(r); mL[mo]=mL[mo]||{}; if(r.rank===g.playerCount) mL[mo][r.memberId]=(mL[mo][r.memberId]||0)+1; }); }); (chips||[]).forEach(c=>{ const mo=c.date.slice(0,7); c.entries.forEach(e=>{ mM[mo]=mM[mo]||{}; mM[mo][e.memberId]=(mM[mo][e.memberId]||0)+cv(e); }); }); const out={}; Object.keys(mM).forEach(mo=>{ let mvp=null,mx=-Infinity; Object.keys(mM[mo]).forEach(id=>{ if(mM[mo][id]>mx){mx=mM[mo][id];mvp=id;} }); let lk=null,ml=0; Object.keys(mL[mo]||{}).forEach(id=>{ if(mL[mo][id]>ml){ml=mL[mo][id];lk=id;} }); out[mo]={mvpId:mvp,mvpMoney:mx,lasKingId:lk,lasts:ml}; }); return out; }
 function streaks(games,memberId){ const seq=[]; byTime(games).forEach(g=>g.results.forEach(r=>{ if(r.memberId===memberId) seq.push({rank:r.rank,pc:g.playerCount}); })); let maxW=0,maxL=0,curW=0,w=0,l=0; seq.forEach(x=>{ if(x.rank===1){w++;maxW=Math.max(maxW,w);}else w=0; if(x.rank===x.pc){l++;maxL=Math.max(maxL,l);}else l=0; }); for(let i=seq.length-1;i>=0;i--){ if(seq[i].rank===1)curW++; else break; } return {maxWin:maxW,maxLast:maxL,curWin:curW,count:seq.length}; }
 function bestWorst(games,chips,memberId){ let bH=null,wH=null; games.forEach(g=>g.results.forEach(r=>{ if(r.memberId===memberId){ if(bH===null||r.finalPts>bH.pts)bH={pts:r.finalPts,date:g.date}; if(wH===null||r.finalPts<wH.pts)wH={pts:r.finalPts,date:g.date}; }})); const day=dayMoney(games,chips); let bD=null,wD=null; Object.keys(day).forEach(date=>{ if(day[date][memberId]!=null){ const v=day[date][memberId]; if(bD===null||v>bD.money)bD={money:v,date}; if(wD===null||v<wD.money)wD={money:v,date}; }}); return {bestH:bH,worstH:wH,bestD:bD,worstD:wD}; }
 function recentForm(games,memberId,n){ n=n||5; const ranks=[]; byTime(games).forEach(g=>g.results.forEach(r=>{ if(r.memberId===memberId)ranks.push(r.rank); })); if(ranks.length===0)return {recent:null,overall:null,label:'-'}; const overall=ranks.reduce((a,b)=>a+b,0)/ranks.length; const rec=ranks.slice(-n); const recent=rec.reduce((a,b)=>a+b,0)/rec.length; let label='ふつう'; if(recent<=overall-0.3)label='好調'; else if(recent>=overall+0.3)label='不調'; return {recent,overall,label,n:rec.length}; }
@@ -908,11 +919,11 @@ function renderDashboard(){
   const k=boardSort.key,d=boardSort.dir;
   stats.sort((a,b)=>{ let av,bv; if(k==='name')return a.name.localeCompare(b.name)*d; if(k==='avg'){av=a.games?a.rankSum/a.games:99;bv=b.games?b.rankSum/b.games:99;} else if(k==='top'){av=a.games?a.top/a.games:0;bv=b.games?b.top/b.games:0;} else if(k==='last'){av=a.games?a.last/a.games:0;bv=b.games?b.last/b.games:0;} else {av=a[k];bv=b[k];} return (av-bv)*d; });
   const arrow=key=>boardSort.key===key?(boardSort.dir<0?' ▾':' ▴'):'';
-  let html=`<tr><th class="name" onclick="sortBoard('name')">メンバー${arrow('name')}</th><th onclick="sortBoard('games')">局数${arrow('games')}</th><th onclick="sortBoard('avg')">平均着${arrow('avg')}</th><th onclick="sortBoard('top')">ﾄｯﾌﾟ率${arrow('top')}</th><th onclick="sortBoard('last')">ﾗｽ率${arrow('last')}</th><th onclick="sortBoard('pts')">累計pt${arrow('pts')}</th><th onclick="sortBoard('chips')">ﾁｯﾌﾟ${arrow('chips')}</th><th onclick="sortBoard('money')">収支${arrow('money')}</th></tr>`;
+  let html=`<tr><th class="name" onclick="sortBoard('name')">メンバー${arrow('name')}</th><th onclick="sortBoard('games')">局数${arrow('games')}</th><th onclick="sortBoard('avg')">平均着${arrow('avg')}</th><th onclick="sortBoard('top')">ﾄｯﾌﾟ率${arrow('top')}</th><th onclick="sortBoard('last')">ﾗｽ率${arrow('last')}</th><th onclick="sortBoard('pts')">累計pt${arrow('pts')}</th><th onclick="sortBoard('chips')">ﾁｯﾌﾟ${arrow('chips')}</th>${moneyOn()?`<th onclick="sortBoard('money')">収支${arrow('money')}</th>`:''}</tr>`;
   stats.forEach((s,idx)=>{
-    const medal=k==='money'&&d<0?(['🥇','🥈','🥉'][idx]||''):'';
+    const medal=(k==='money'||(!moneyOn()&&k==='pts'))&&d<0?(['🥇','🥈','🥉'][idx]||''):'';
     const isMe=s.id===whoAmI();
-    html+=`<tr class="clickable ${isMe?'me-row':''}" onclick="showMemberDetail('${s.id}')"><td class="name">${medal?'<span class="medal">'+medal+'</span> ':''}${escapeHtml(s.name)}${isMe?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</td><td>${s.games}</td><td>${s.games?(s.rankSum/s.games).toFixed(2):'-'}</td><td>${s.games?pct(s.top/s.games):'-'}</td><td>${s.games?pct(s.last/s.games):'-'}</td><td class="${clsPN(s.pts)}">${fmtPts(s.pts)}</td><td class="${clsPN(s.chips)}">${s.chips>0?'+':''}${s.chips}</td><td class="${clsPN(s.money)}">${fmtSignYen(s.money)}</td></tr>`;
+    html+=`<tr class="clickable ${isMe?'me-row':''}" onclick="showMemberDetail('${s.id}')"><td class="name">${medal?'<span class="medal">'+medal+'</span> ':''}${escapeHtml(s.name)}${isMe?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</td><td>${s.games}</td><td>${s.games?(s.rankSum/s.games).toFixed(2):'-'}</td><td>${s.games?pct(s.top/s.games):'-'}</td><td>${s.games?pct(s.last/s.games):'-'}</td><td class="${clsPN(s.pts)}">${fmtPts(s.pts)}</td><td class="${clsPN(s.chips)}">${s.chips>0?'+':''}${s.chips}</td>${moneyOn()?`<td class="${clsPN(s.money)}">${fmtSignYen(s.money)}</td>`:''}</tr>`;
   });
   tbl.innerHTML=html; drawMoneyChart(stats); drawRankChart(stats.filter(s=>s.games>0)); drawTransitionChart();
 }
@@ -924,7 +935,7 @@ function showMemberDetail(id){
   const G=pGames(),C=pChips();
   const ss=seatStats(G,id).filter(x=>x.games>0);
   const stk=streaks(G,id), bw=bestWorst(G,C,id), rf=recentForm(G,id), at=(attendance(G).per[id]||{played:0,rate:0}), tt=titles(G,C,id);
-  const seatHtml=ss.map(x=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line);"><span>${x.wind}家</span><span>${x.games}局・平均${x.avgRank.toFixed(2)}・<span class="${clsPN(x.money)}">${fmtSignYen(x.money)}</span></span></div>`).join('')||'<span class="sub">データなし</span>';
+  const seatHtml=ss.map(x=>`<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px solid var(--line);"><span>${x.wind}家</span><span>${x.games}局・平均${x.avgRank.toFixed(2)}・<span class="${clsPN(x.money)}">${fmtVal(x.money)}</span></span></div>`).join('')||'<span class="sub">データなし</span>';
   const fb=rf.label==='好調'?'#1d7a4d':rf.label==='不調'?'#c0392b':'#6b7b76';
   const extra=`${tt.length?'<div style="margin-top:14px;">'+tt.map(t=>`<span class="chip-badge">${escapeHtml(t)}</span>`).join('')+'</div>':''}
     <div class="kv" style="margin-top:12px;">
@@ -932,7 +943,7 @@ function showMemberDetail(id){
       <div class="box"><div class="lab">最長 連勝 / 連続ラス</div><div class="val" style="font-size:16px;">${stk.maxWin} / ${stk.maxLast}</div></div>
       <div class="box"><div class="lab">自己ベスト半荘</div><div class="val ${bw.bestH?clsPN(bw.bestH.pts):''}" style="font-size:16px;">${bw.bestH?fmtPts(bw.bestH.pts):'-'}</div></div>
       <div class="box"><div class="lab">自己ワースト半荘</div><div class="val ${bw.worstH?clsPN(bw.worstH.pts):''}" style="font-size:16px;">${bw.worstH?fmtPts(bw.worstH.pts):'-'}</div></div>
-      <div class="box"><div class="lab">最高/最低の日</div><div class="val" style="font-size:13px;">${bw.bestD?fmtSignYen(bw.bestD.money):'-'} / ${bw.worstD?fmtSignYen(bw.worstD.money):'-'}</div></div>
+      <div class="box"><div class="lab">最高/最低の日</div><div class="val" style="font-size:13px;">${bw.bestD?fmtVal(bw.bestD.money):'-'} / ${bw.worstD?fmtVal(bw.worstD.money):'-'}</div></div>
       <div class="box"><div class="lab">参加率</div><div class="val" style="font-size:16px;">${at.played}回 (${Math.round(at.rate*100)}%)</div></div>
     </div>
     <div style="margin-top:12px;font-size:12px;color:var(--muted);font-weight:600;">席別成績</div>
@@ -942,7 +953,7 @@ function showMemberDetail(id){
       <div class="box"><div class="lab">対局数</div><div class="val">${g}</div></div>
       <div class="box"><div class="lab">平均着順</div><div class="val">${g?(s.rankSum/g).toFixed(2):'-'}</div></div>
       <div class="box"><div class="lab">累計ポイント</div><div class="val ${clsPN(s.pts)}">${fmtPts(s.pts)}</div></div>
-      <div class="box"><div class="lab">累計収支</div><div class="val ${clsPN(s.money)}">${fmtSignYen(s.money)}</div></div>
+      <div class="box money-only"><div class="lab">累計収支</div><div class="val ${clsPN(s.money)}">${fmtSignYen(s.money)}</div></div>
       <div class="box"><div class="lab">トップ率</div><div class="val">${g?pct(s.top/g):'-'}</div></div>
       <div class="box"><div class="lab">ラス回避率</div><div class="val">${g?pct(1-s.last/g):'-'}</div></div>
       <div class="box"><div class="lab">連対率(1-2着)</div><div class="val">${g?pct(s.renta/g):'-'}</div></div>
@@ -955,13 +966,13 @@ function showMemberDetail(id){
     <div style="margin-top:12px;font-size:12px;color:var(--muted);font-weight:600;">最近の着順（古い→新しい）</div>
     <div style="margin-top:6px;">${recent||'-'}</div>
     ${extra}
-    <div style="margin-top:14px;font-size:11px;color:var(--muted);">ポイント収支 ${fmtSignYen(s.pointMoney)} ・ チップ収支 ${fmtSignYen(s.chipMoney)}</div>`);
+    <div class="money-only" style="margin-top:14px;font-size:11px;color:var(--muted);">ポイント収支 ${fmtSignYen(s.pointMoney)} ・ チップ収支 ${fmtSignYen(s.chipMoney)}</div>`);
 }
 function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
 function drawMoneyChart(stats){
   if(typeof Chart==='undefined'){ $('moneyChartCard').style.display='none'; return; }
   destroyChart('moneyChart'); const arr=[...stats].sort((a,b)=>b.money-a.money);
-  charts.moneyChart=new Chart($('moneyChart'),{type:'bar',data:{labels:arr.map(s=>s.name),datasets:[{data:arr.map(s=>s.money),backgroundColor:arr.map(s=>s.money>=0?'rgba(29,122,77,.85)':'rgba(192,57,43,.85)'),borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtSignYen(c.raw)}}},scales:{x:{ticks:{callback:v=>'¥'+v.toLocaleString()}},y:{ticks:{font:{size:12}}}}}});
+  charts.moneyChart=new Chart($('moneyChart'),{type:'bar',data:{labels:arr.map(s=>s.name),datasets:[{data:arr.map(s=>s.money),backgroundColor:arr.map(s=>s.money>=0?'rgba(29,122,77,.85)':'rgba(192,57,43,.85)'),borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtVal(c.raw)}}},scales:{x:{ticks:{callback:v=>(moneyOn()?'¥':'')+v.toLocaleString()}},y:{ticks:{font:{size:12}}}}}});
 }
 function drawRankChart(stats){
   if(typeof Chart==='undefined'){ $('rankChartCard').style.display='none'; return; }
@@ -977,7 +988,7 @@ function buildTransitionSeries(){
   const memberIds=[]; games.forEach(g=>g.results.forEach(r=>{ if(memberIds.indexOf(r.memberId)<0)memberIds.push(r.memberId); }));
   const labels=games.map((g,i)=>String(i+1));
   const cum={}, series={}; memberIds.forEach(id=>{ cum[id]=0; series[id]=[]; });
-  games.forEach(g=>{ const inG={}; g.results.forEach(r=>{ inG[r.memberId]=r.money; }); memberIds.forEach(id=>{ cum[id]+=(inG[id]||0); series[id].push(cum[id]); }); });
+  games.forEach(g=>{ const inG={}; g.results.forEach(r=>{ inG[r.memberId]=rv(r); }); memberIds.forEach(id=>{ cum[id]+=(inG[id]||0); series[id].push(cum[id]); }); });
   return {labels,memberIds,series};
 }
 function drawTransitionChart(){
@@ -988,7 +999,7 @@ function drawTransitionChart(){
   $('transChartCard').style.display='';
   const palette=['#c8a24a','#5b8def','#1d7a4d','#c0566b','#8e6fc0','#d98a3d','#3aa6a6','#b0517f','#6b8e23','#777'];
   const ds=memberIds.map((id,i)=>({label:memberName(id),data:series[id],borderColor:palette[i%palette.length],backgroundColor:palette[i%palette.length],tension:.25,borderWidth:2,pointRadius:2}));
-  charts.transChart=new Chart($('transChart'),{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtSignYen(c.raw)}}},scales:{y:{ticks:{callback:v=>'¥'+Number(v).toLocaleString()}},x:{title:{display:true,text:'対局数',font:{size:10}}}}}});
+  charts.transChart=new Chart($('transChart'),{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtVal(c.raw)}}},scales:{y:{ticks:{callback:v=>(moneyOn()?'¥':'')+Number(v).toLocaleString()}},x:{title:{display:true,text:'対局数',font:{size:10}}}}}});
 }
 
 /* ===== 分析タブ描画 ===== */
@@ -999,11 +1010,11 @@ function renderAnalysis(){
   let h='';
   const ma=monthlyAwards(G,C); const months=Object.keys(ma).sort().reverse();
   if(months.length){ h+='<div class="card"><h2><span class="ico">🏅</span>月間 MVP / ラス王</h2>';
-    months.forEach(mo=>{ const a=ma[mo]; h+=`<div class="award"><div class="ic" style="background:#fbeccb;color:#9a6a00;">M</div><div style="flex:1;"><b>${mo}</b>　MVP: ${a.mvpId?escapeHtml(memberName(a.mvpId)):'-'} <span class="${clsPN(a.mvpMoney)}">${fmtSignYen(a.mvpMoney||0)}</span><br><span class="sub">ラス王: ${a.lasKingId?escapeHtml(memberName(a.lasKingId)):'-'}（${a.lasts}回）</span></div></div>`; });
+    months.forEach(mo=>{ const a=ma[mo]; h+=`<div class="award"><div class="ic" style="background:#fbeccb;color:#9a6a00;">M</div><div style="flex:1;"><b>${mo}</b>　MVP: ${a.mvpId?escapeHtml(memberName(a.mvpId)):'-'} <span class="${clsPN(a.mvpMoney)}">${fmtVal(a.mvpMoney||0)}</span><br><span class="sub">ラス王: ${a.lasKingId?escapeHtml(memberName(a.lasKingId)):'-'}（${a.lasts}回）</span></div></div>`; });
     h+='</div>'; }
   const dc=dailyChampions(G,C);
   if(dc.length){ h+='<div class="card"><h2><span class="ico">📅</span>日別 優勝者</h2>';
-    [...dc].reverse().forEach(d=>{ h+=`<div class="award"><div class="ic" style="background:#e6f5ec;color:#1d7a4d;">★</div><div style="flex:1;"><b>${fmtDateJp(d.date)}</b>　${d.winnerId?escapeHtml(memberName(d.winnerId)):'-'} <span class="${clsPN(d.money)}">${fmtSignYen(d.money)}</span></div></div>`; });
+    [...dc].reverse().forEach(d=>{ h+=`<div class="award"><div class="ic" style="background:#e6f5ec;color:#1d7a4d;">★</div><div style="flex:1;"><b>${fmtDateJp(d.date)}</b>　${d.winnerId?escapeHtml(memberName(d.winnerId)):'-'} <span class="${clsPN(d.money)}">${fmtVal(d.money)}</span></div></div>`; });
     h+='</div>'; }
   const rv=rivalry(G);
   const involved=state.members.filter(m=>rv[m.id]||Object.values(rv).some(o=>o[m.id])).map(m=>m.id);
@@ -1042,12 +1053,12 @@ function gameCardHtml(it){
   const ranked=[...it.results].sort((a,b)=>a.rank-b.rank);
   const yk=(it.yakuman||[]).map(y=>y.memberId);
   const rows=ranked.map(r=>{ let mk=''; if(r.tobi&&r.tobi!==0)mk+='<span class="mk t">飛</span>'; if(r.yakitori)mk+='<span class="mk y">焼</span>'; if(yk.indexOf(r.memberId)>=0)mk+='<span class="mk" style="background:#fbeccb;color:#9a6a00;">役</span>';
-    return `<div class="gp"><span class="rk rk${r.rank}">${r.rank}</span><span class="pname">${escapeHtml(r.name)}${mk}</span><span style="text-align:right;color:#6b7b76;">${r.finalScore.toLocaleString()}</span><span style="text-align:right;" class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</span><span style="text-align:right;" class="${clsPN(r.money)}">${fmtSignYen(r.money)}</span></div>`; }).join('');
-  return `<div class="game"><div class="gh"><span class="date"><span class="pill">${it.playerCount}人</span>${it.yenPerPoint!=null?' <span class="pill">'+it.yenPerPoint+'円</span>':''}${it.recordedBy?' <span class="sub">記録:'+escapeHtml(memberName(it.recordedBy))+'</span>':''}</span><span class="btnrow"><button class="btn ghost mini" onclick="loadGameToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteGame('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
+    return `<div class="gp"><span class="rk rk${r.rank}">${r.rank}</span><span class="pname">${escapeHtml(r.name)}${mk}</span><span style="text-align:right;color:#6b7b76;">${r.finalScore.toLocaleString()}</span><span style="text-align:right;" class="${clsPN(r.finalPts)}">${fmtPts(r.finalPts)}</span><span style="text-align:right;" class="money-only ${clsPN(r.money)}">${fmtSignYen(r.money)}</span></div>`; }).join('');
+  return `<div class="game"><div class="gh"><span class="date"><span class="pill">${it.playerCount}人</span>${it.yenPerPoint!=null?' <span class="pill money-only">'+it.yenPerPoint+'円</span>':''}${it.recordedBy?' <span class="sub">記録:'+escapeHtml(memberName(it.recordedBy))+'</span>':''}</span><span class="btnrow"><button class="btn ghost mini" onclick="loadGameToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteGame('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
 }
 function chipCardHtml(it){
   const sorted=[...it.entries].sort((a,b)=>b.chips-a.chips);
-  const rows=sorted.map(e=>`<div class="gp c"><span class="pname">${escapeHtml(e.name)}</span><span style="text-align:right;" class="${clsPN(e.chips)}">${e.chips>0?'+':''}${e.chips}枚</span><span style="text-align:right;" class="${clsPN(e.money)}">${fmtSignYen(e.money)}</span></div>`).join('');
+  const rows=sorted.map(e=>`<div class="gp c"><span class="pname">${escapeHtml(e.name)}</span><span style="text-align:right;" class="${clsPN(e.chips)}">${e.chips>0?'+':''}${e.chips}枚</span><span style="text-align:right;" class="money-only ${clsPN(e.money)}">${fmtSignYen(e.money)}</span></div>`).join('');
   return `<div class="game chip"><div class="gh"><span class="date"><span class="pill c">チップ集計</span></span><span class="btnrow"><button class="btn ghost mini" onclick="loadChipToInput('${it.id}')">編集</button><button class="btn danger mini" onclick="deleteChip('${it.id}')">削除</button></span></div><div class="glist">${rows}</div></div>`;
 }
 function renderHistory(){
@@ -1061,7 +1072,7 @@ function renderHistory(){
     const net=dm[date]||{};
     const totals=Object.keys(net).map(id=>({id,net:net[id]})).sort((a,b)=>b.net-a.net);
     const tr=settleTransfers(net);
-    const totalsHtml=totals.map(t=>`<div class="dt"><span class="dtn">${escapeHtml(memberName(t.id))}${t.id===whoAmI()?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</span><span class="${clsPN(t.net)}" style="font-weight:700;">${fmtSignYen(t.net)}</span></div>`).join('');
+    const totalsHtml=totals.map(t=>`<div class="dt"><span class="dtn">${escapeHtml(memberName(t.id))}${t.id===whoAmI()?' <span class="tag" style="background:#fff0c2;color:#8a6d1a;">自分</span>':''}</span><span class="${clsPN(t.net)}" style="font-weight:700;">${fmtVal(t.net)}</span></div>`).join('');
     const trHtml=tr.length?tr.map(x=>`<div class="pay">${escapeHtml(memberName(x.from))} <span class="ar">→</span> ${escapeHtml(memberName(x.to))} <b>¥${x.amt.toLocaleString('ja-JP')}</b></div>`).join(''):'<div class="sub">精算なし（収支ゼロ）</div>';
     const details=dg.map(gameCardHtml).join('')+dc.map(chipCardHtml).join('');
     const gridHtml=dg.length?`<details class="dayd"${di===0?' open':''}><summary>📋 スコア一覧表（半荘×メンバー）</summary><div style="margin-top:8px;">${sessionGridHtml(dg)}</div></details>`:'';
@@ -1069,7 +1080,7 @@ function renderHistory(){
       <div class="dayhead"><span class="date">📅 ${fmtDateJp(date)}</span><span class="pill">${dg.length}半荘${dc.length?' ＋チップ':''}</span></div>
       <div class="daygrid">${totalsHtml}</div>
       ${gridHtml}
-      <div class="settle"><div class="sttl">💴 当日の精算（誰が誰に払う）</div>${trHtml}</div>
+      <div class="settle money-only"><div class="sttl">💴 当日の精算（誰が誰に払う）</div>${trHtml}</div>
       <details class="dayd"><summary>半荘の明細を見る（${dg.length}）</summary><div style="margin-top:8px;">${details}</div></details>
     </div>`;
   }).join('');
@@ -1098,6 +1109,7 @@ function fillSettingsForm(){
   $('set-yenpt').value=s.yenPerPoint; $('set-yenchip').value=s.yenPerChip;
   if($('set-round'))$('set-round').value=String(s.moneyRound||1);
   if($('set-omit'))$('set-omit').checked=(s.omitScoreZeros!==false);
+  if($('set-money'))$('set-money').checked=(s.showMoney!==false);
   s.uma4.forEach((v,i)=>$('uma4-'+i).value=v); s.uma3.forEach((v,i)=>$('uma3-'+i).value=v);
   $('roomInput').value=loadCloudCfg().roomId||ROOM_ID||'';
   if($('profMember')){ $('profMember').innerHTML='<option value="">（未設定）</option>'+sortedActiveMembers().map(m=>`<option value="${m.id}" ${m.id===profile.memberId?'selected':''}>${escapeHtml(m.name)}</option>`).join(''); $('profPin').value=profile.pin||''; }
@@ -1120,6 +1132,7 @@ async function saveSettingsFromForm(){
   s.yenPerChip=parseFloat($('set-yenchip').value)||0;
   s.moneyRound=$('set-round')?(parseInt($('set-round').value,10)||1):1;
   s.omitScoreZeros=$('set-omit')?$('set-omit').checked:true;
+  s.showMoney=$('set-money')?$('set-money').checked:true;
   s.uma4=[0,1,2,3].map(i=>parseFloat($('uma4-'+i).value)||0);
   s.uma3=[0,1,2].map(i=>parseFloat($('uma3-'+i).value)||0);
   await saveSettings(s); toast('設定を保存しました'); recalc();
@@ -1314,7 +1327,7 @@ function updateSyncBadge(){ const b=$('syncBadge'),t=$('syncTxt'); if(!b||!t)ret
 window.addEventListener('online',()=>updateSyncBadge()); window.addEventListener('offline',()=>updateSyncBadge());
 /* 永続化が使えない端末（プライベートブラウズ等）で未送信があるまま閉じようとしたら警告 */
 window.addEventListener('beforeunload',e=>{ if(mode==='cloud'&&fbPersist===false&&pendingCount()>0){ e.preventDefault(); e.returnValue=''; } });
-function renderAll(){
+function renderAll(){ applyMoneyMode();
   const active=document.querySelector('.tab.active');
   if(active){ const id=active.id.replace('tab-',''); if(id==='dash')renderDashboard(); else if(id==='analysis')renderAnalysis(); else if(id==='history')renderHistory(); else if(id==='members')renderMembers(); else if(id==='settings')fillSettingsForm(); }
   if(inputMode==='game'){ if($('seat-m-0')) refreshSeatMembers(); }
