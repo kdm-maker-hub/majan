@@ -198,5 +198,14 @@ const sum=a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
   t('チップ欄はiPhoneでマイナスを打てるキーボードにする（inputmode=numericにしない）',()=>{
     E("setInputMode('chip')"); E("addChipParticipant('m1')"); const el=w.document.querySelector('#chipGrid input[type=number]'); ok(el,'チップ欄あり'); eq(el.getAttribute('inputmode'),null); E("setInputMode('game')");
   });
+  t('Firebase設定の貼り付け：JS形式・中身だけ・JSONを読み取り、コードは実行しない',()=>{
+    const f=E('parseConfigText');
+    const js='// コメント\nconst firebaseConfig = {\n  apiKey: "AIza-x_y",\n  authDomain: \'demo.firebaseapp.com\',\n  databaseURL: "https://demo.example.com",\n  projectId: "demo-mj",\n  appId: "1:23:web:ab",\n};';
+    eq(f(js),{apiKey:'AIza-x_y',authDomain:'demo.firebaseapp.com',databaseURL:'https://demo.example.com',projectId:'demo-mj',appId:'1:23:web:ab'});
+    eq(f('apiKey: "k",\n projectId: "p",').projectId,'p');
+    eq(f('{"projectId":"p2"}').projectId,'p2');
+    w.__pwned=0; eq(f('{projectId: (window.__pwned=1)}'),null); eq(w.__pwned,0);
+    eq(f('ぜんぜん違う文字'),null);
+  });
   console.log(`\npass ${pass} / fail ${fail}`); process.exit(fail?1:0);
 })().catch(e=>{ console.error(e); process.exit(2); });

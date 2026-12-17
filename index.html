@@ -1362,7 +1362,12 @@ function subscribeCloud(){
   fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
   pendingByCol={members:0,games:0,chips:0,room:0};
   fbUnsub.push(colSnap('members')); fbUnsub.push(colSnap('games')); fbUnsub.push(colSnap('chips'));
-  fbUnsub.push(roomRef().onSnapshot({includeMetadataChanges:true}, d=>{ pendingByCol.room=d.metadata.hasPendingWrites?1:0; if(d.exists&&d.data().settings){ state.settings=normalizeSettings(d.data().settings); renderAll(); } updateSyncBadge(); }, onSyncError));
+  let roomChecked=false;
+  fbUnsub.push(roomRef().onSnapshot({includeMetadataChanges:true}, d=>{ pendingByCol.room=d.metadata.hasPendingWrites?1:0; if(d.exists&&d.data().settings){ state.settings=normalizeSettings(d.data().settings); renderAll(); }
+    /* 新しい部屋（設定がまだ無い）なら、この端末のルール設定を部屋に保存する。無いままだと端末ごとに違う設定で計算されてしまう */
+    else if(!roomChecked&&!d.metadata.fromCache){ roomChecked=true; cloudSaveSettings(state.settings); }
+    if(!d.metadata.fromCache)roomChecked=true;
+    updateSyncBadge(); }, onSyncError));
 }
 /* 書き込みはサーバー応答を待たない（電波が無いとawaitが返らず画面が固まるため）。端末に即反映し、送信は裏で行う */
 function cloudWrite(p){ p.catch(onSyncError); }
@@ -1411,10 +1416,22 @@ function applyInviteFromHash(){
   try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
   return true;
 }
+/* Firebase コンソールの firebaseConfig（JSでもJSONでも、{ } の中身だけでも可）を読み取る。
+   以前は貼り付けた文字列を JavaScript として実行していたが、安全のため文字列として解析する */
+function parseConfigText(raw){
+  try{ const j=JSON.parse(raw); if(j&&typeof j==='object')return j; }catch(e){}
+  let t=String(raw); const a=t.indexOf('{'), b=t.lastIndexOf('}'); t=(a>=0&&b>a)?t.slice(a+1,b):t;
+  try{ t=t.replace(/(["'])((?:\\.|(?!\1)[^\\])*)\1|\/\/[^\n]*|([A-Za-z_$][\w$]*)(\s*:)/g,(m,q,body,key,colon)=>{
+    if(q) return JSON.stringify(q==='"'?JSON.parse('"'+body+'"'):body.replace(/\\'/g,"'"));
+    if(key) return JSON.stringify(key)+colon;
+    return ''; }); }catch(e){ return null; }
+  t=t.replace(/,\s*$/,'');
+  try{ const o=JSON.parse('{'+t+'}'); return (o&&typeof o==='object')?o:null; }catch(e){ return null; }
+}
 async function connectCloudFromForm(){
   const raw=$('fbConfigInput').value.trim(); const room=$('roomInput').value.trim(); let cfg=null;
   if(!validRoom(room)){ toast('部屋キーは英数字16文字以上です。「新しい部屋キーを発行」で作れます'); return; }
-  if(raw){ try{ cfg=JSON.parse(raw); }catch(e){ try{ cfg=(new Function('return ('+raw+')'))(); }catch(e2){ toast('設定の形式が読み取れません'); return; } } if(!cfg.projectId){ toast('projectId が見つかりません'); return; } }
+  if(raw){ cfg=parseConfigText(raw); if(!cfg){ toast('設定の形式が読み取れません'); return; } if(!cfg.projectId){ toast('projectId が見つかりません'); return; } }
   saveCloudCfg({config:cfg||loadCloudCfg().config,roomId:room});
   toast('接続中…'); fbUnsub.forEach(u=>{try{u();}catch(e){}}); fbUnsub=[];
   const ok=await initCloud(); toast(ok?'クラウド接続しました ☁️':'接続失敗: '+cloudErr); fillSettingsForm(); updateSyncBadge(); renderTrash();
